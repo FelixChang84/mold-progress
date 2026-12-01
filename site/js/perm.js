@@ -2,7 +2,8 @@
  *
  * 能力（capability）→ 允许的角色组：
  *   主管 / 设计人员 ：新建模号 + 编辑加工进度 + 标注工序承接方（外发哪家 / 本厂）
- *   文员 / 采购     ：录入零件、模胚、热流道 + 记录对应加工商 + 供应商名录
+ *   文员 / 采购     ：录入零件、模胚、热流道 + 记录对应加工商
+ *   主管 / 设计 / 采购：供应商名录维护（增 / 改 / 删 / 启停），改删需再验本人登录密码
  *   钳工组长        ：更新零件当前所处加工步骤、标记流转
  *   档案登记        ：文员 / 主管
  *
@@ -75,8 +76,8 @@ var CAPS = {
     text: '钳工组长', label: '标记流转', module: '进度'
   },
   supplier: {
-    ids: ['zhangys', 'luo', 'tang'], groups: ['clerk', 'buyer', 'manager'],
-    text: '采购 / 文员', label: '供应商名录维护', module: '供应'
+    ids: ['tang', 'zhang', 'he', 'luo'], groups: ['manager', 'design', 'buyer'],
+    text: '主管 / 设计 / 采购', label: '供应商名录维护', module: '供应'
   }
 };
 

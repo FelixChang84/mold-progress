@@ -337,9 +337,9 @@
           module: "\u8FDB\u5EA6"
         },
         supplier: {
-          ids: ["zhangys", "luo", "tang"],
-          groups: ["clerk", "buyer", "manager"],
-          text: "\u91C7\u8D2D / \u6587\u5458",
+          ids: ["tang", "zhang", "he", "luo"],
+          groups: ["manager", "design", "buyer"],
+          text: "\u4E3B\u7BA1 / \u8BBE\u8BA1 / \u91C7\u8D2D",
           label: "\u4F9B\u5E94\u5546\u540D\u5F55\u7EF4\u62A4",
           module: "\u4F9B\u5E94"
         }
@@ -1461,18 +1461,70 @@
         });
         return { groups: groups2, total, off, cats: seed.CATS };
       }
-      function addSupplier(o) {
-        var s = state();
-        var name = (o.name || "").trim();
-        if (!name) return { ok: false, msg: "\u8BF7\u586B\u5199\u4F9B\u5E94\u5546\u540D\u79F0" };
-        var dup = false;
-        s.sups.forEach(function(x) {
-          if (x.name === name) dup = true;
+      var SUP_ERR_NOBODY = "\u672A\u8BC6\u522B\u5230\u64CD\u4F5C\u4EBA\uFF0C\u8BF7\u8FD4\u56DE\u9996\u9875\u91CD\u65B0\u9009\u62E9\u8EAB\u4EFD\u5E76\u767B\u5F55";
+      var SUP_ERR_NOPERM = "\u5F53\u524D\u5C97\u4F4D\u65E0\u4F9B\u5E94\u5546\u7EF4\u62A4\u6743\u9650\uFF08\u4EC5\u4E3B\u7BA1 / \u8BBE\u8BA1 / \u91C7\u8D2D \u53EF\u64CD\u4F5C\uFF09";
+      function supGuard(op, pwd) {
+        if (!authUser || !authUser.uid) return SUP_ERR_NOBODY;
+        if (!perm.allows(authUser.uid, "supplier")) return SUP_ERR_NOPERM;
+        if (op !== "add" && !pwd) return "\u8BF7\u8F93\u5165\u4F60\u672C\u4EBA\u7684\u767B\u5F55\u5BC6\u7801";
+        return null;
+      }
+      function supplierOp(op, id, patch, pwd) {
+        var bad = supGuard(op, pwd);
+        if (bad) return Promise.resolve({ ok: false, msg: bad });
+        var body = { op, row_ver: baseline.row_ver };
+        if (id) body.id = id;
+        if (patch) body.patch = patch;
+        if (pwd) body.pwd = pwd;
+        return api("POST", "/api/supplier/op", body).then(function(r) {
+          if (r && r.ok) {
+            baseline.row_ver = r.row_ver;
+            baseline.has = true;
+            var s = state();
+            if (Array.isArray(r.sups)) s.sups = r.sups;
+            if (Array.isArray(r.logs)) s.logs = r.logs;
+            s.supVer = SUP_VER;
+            cache = s;
+            write(s);
+            return { ok: true, msg: r.msg || "\u5DF2\u4FDD\u5B58", sync: r.sync || { status: "unknown" } };
+          }
+          if (r && r.conflict && r.current) {
+            baseline.row_ver = r.current.row_ver;
+            baseline.has = true;
+            if (r.current.data) {
+              var cur = state();
+              mergeInto(cur, r.current.data);
+              if (authUser && authUser.uid) cur.user = authUser.uid;
+              cache = cur;
+              write(cur);
+            }
+            return { ok: false, conflict: true, msg: r && r.error || "\u540D\u5F55\u5DF2\u88AB\u4ED6\u4EBA\u66F4\u65B0\uFF0C\u8BF7\u91CD\u8BD5" };
+          }
+          return { ok: false, msg: r && r.error || "\u64CD\u4F5C\u672A\u751F\u6548\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5" };
+        }, function(e) {
+          return { ok: false, msg: e && e.unauth ? "\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55" : "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u64CD\u4F5C\u672A\u751F\u6548" };
         });
-        if (dup) return { ok: false, msg: "\u8BE5\u4F9B\u5E94\u5546\u5DF2\u5B58\u5728" };
-        var id = "sp-" + Date.now().toString(36);
-        s.sups.push({
-          id,
+      }
+      function supplierSync() {
+        return api("GET", "/api/supplier/sync").then(function(r) {
+          if (!r || !r.ok) return { ok: false, msg: r && r.error || "\u67E5\u8BE2\u5931\u8D25" };
+          return { ok: true, configured: !!r.configured, repo: r.repo, path: r.path, last: r.last || [] };
+        }, function() {
+          return { ok: false, msg: "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u65E0\u6CD5\u67E5\u8BE2\u4ED3\u5E93\u540C\u6B65\u72B6\u6001" };
+        });
+      }
+      function supplierSyncRetry() {
+        return api("POST", "/api/supplier/sync/retry", {}).then(function(r) {
+          if (r && r.ok) return { ok: true, msg: r.sync && r.sync.msg || "\u5DF2\u91CD\u8BD5", sync: r.sync };
+          return { ok: false, msg: r && r.error || "\u91CD\u8BD5\u5931\u8D25" };
+        }, function() {
+          return { ok: false, msg: "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u91CD\u8BD5\u5931\u8D25" };
+        });
+      }
+      function addSupplier(o) {
+        var name = (o.name || "").trim();
+        if (!name) return Promise.resolve({ ok: false, msg: "\u8BF7\u586B\u5199\u4F9B\u5E94\u5546\u540D\u79F0" });
+        return supplierOp("add", "", {
           name,
           short: (o.short || name).slice(0, 4),
           cat: o.cat || "other",
@@ -1484,21 +1536,14 @@
           lead: Number(o.lead) || 0,
           on: true
         });
-        pushLog(s, "\u65B0\u589E\u4F9B\u5E94\u5546\u300C" + name + "\u300D");
-        commit(s);
-        return { ok: true, id };
       }
-      function toggleSupplier(id) {
-        var s = state();
+      function toggleSupplier(id, pwd) {
         var hit = null;
-        s.sups.forEach(function(x) {
+        state().sups.forEach(function(x) {
           if (x.id === id) hit = x;
         });
-        if (!hit) return { ok: false, msg: "\u4F9B\u5E94\u5546\u4E0D\u5B58\u5728" };
-        hit.on = !hit.on;
-        pushLog(s, (hit.on ? "\u542F\u7528" : "\u505C\u7528") + "\u4F9B\u5E94\u5546\u300C" + hit.name + "\u300D");
-        commit(s);
-        return { ok: true, on: hit.on };
+        if (!hit) return Promise.resolve({ ok: false, msg: "\u4F9B\u5E94\u5546\u4E0D\u5B58\u5728\u6216\u5DF2\u88AB\u4ED6\u4EBA\u5220\u9664" });
+        return supplierOp("edit", id, { on: !hit.on }, pwd);
       }
       function agOf(no) {
         var s = state();
@@ -2875,6 +2920,9 @@
         supName,
         supById,
         addSupplier,
+        supplierOp,
+        supplierSync,
+        supplierSyncRetry,
         toggleSupplier,
         // 外发分派
         assignOf,

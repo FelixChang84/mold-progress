@@ -320,6 +320,26 @@ button { font-family: inherit; }
 .modal-ft { display: flex; gap: 10px; padding: 0 22px 20px; }
 .modal-ft .btn { flex: 1; }
 
+/* ===== 供应商：仓库同步状态条 / 表单错误 / 删除确认 ===== */
+.sup-sync { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 9px 14px; border-radius: 10px; background: var(--wait-soft); color: var(--txt3); font-size: 12.5px; }
+.sup-sync.ok { background: var(--ok-soft); color: var(--ok); }
+.sup-sync.err { background: var(--er-soft); color: var(--er); }
+.sup-sync.warn { background: var(--wn-soft); color: var(--wn); }
+.sup-sync-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sup-sync .btn { flex: none; }
+.form-err { margin-top: 10px; padding: 8px 11px; border-radius: 8px; background: var(--er-soft); color: var(--er); font-size: 13px; line-height: 1.5; }
+.del-warn { border-radius: 10px; background: var(--er-soft); padding: 12px 14px; margin-bottom: 16px; }
+.del-warn-t { color: var(--er); font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.del-warn-d { color: var(--txt2); font-size: 12.5px; line-height: 1.6; }
+.btn-line.btn-del { color: var(--er); }
+.btn-line.btn-del:hover { border-color: var(--er); color: var(--er); background: var(--er-soft); }
+
+/* ===== 品牌区：点击回到首页选身份 ===== */
+.brand { cursor: pointer; border-radius: 10px; padding: 4px 6px; margin-left: -6px; transition: background .15s; }
+.brand:hover { background: var(--line-soft); }
+.brand:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.gate-back { position: fixed; left: 18px; top: 16px; z-index: 12; background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600; color: var(--txt2); cursor: pointer; }
+.gate-back:hover { border-color: var(--pri); color: var(--pri); }
 /* ===== 动作面板（底部弹层） ===== */
 .sheet-mask { position: fixed; inset: 0; background: rgba(15,18,22,.45); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 210; }
 .sheet-mask.show { opacity: 1; pointer-events: auto; }
@@ -455,6 +475,7 @@ button { font-family: inherit; }
 <body>
 
 <div class="gate" id="gate" hidden>
+  <button type="button" class="gate-back" id="gateBack" hidden>← 返回工作台</button>
   <div class="gate-in">
     <div class="gate-brand">
       <div class="gate-logo"><img src="assets/logo-app.png" alt="松宝模具部" /></div>

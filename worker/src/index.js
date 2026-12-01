@@ -34,6 +34,9 @@
  *   POST /api/accounts        需会话 + CSRF + 管理权限，新建成员
  *   POST /api/accounts/pwd    需会话 + CSRF + 管理权限，重置他人密码
  *   POST /api/accounts/off    需会话 + CSRF + 管理权限，停用账号
+ *   POST /api/supplier/op     需会话 + CSRF + 主管/设计/采购 + 本人登录密码，改/删供应商
+ *   GET  /api/supplier/sync   需会话 + 主管/设计/采购，查最近一次仓库同步结果
+ *   POST /api/supplier/sync/retry  需会话 + CSRF + 主管/设计/采购，重试仓库同步
  */
 
 const ALLOWED_ORIGINS = [
@@ -55,6 +58,16 @@ const MAX_PWD = 32;
 const MAX_SESSIONS_PER_USER = 10;           // 单账号最多保留的活跃会话数
 
 const MANAGE_GROUPS = ['manager', 'design'];
+
+/* 供应商名录维护权限：主管 / 设计 / 采购。
+ * 名单在服务端独立定义，前端 perm.js 只是"显示层"的同一份规则，
+ * 改前端改不动这里的判定。 */
+const SUP_GROUPS = ['manager', 'design', 'buyer'];
+const SUP_GROUP_TEXT = '主管 / 设计 / 采购';
+const SUP_NAME_MAX = 40;
+
+const GIT_TIMEOUT = 4000;                   // 单次 GitHub 请求超时
+const GIT_TRY = 2;                          // 同步失败后再补一次的次数
 
 /* ---------------- 编码 / 加密工具 ---------------- */
 
@@ -236,12 +249,15 @@ function csrfCheck(request, sess) {
 
 /* ---------------- 业务权限守卫 ---------------- */
 
-/* token 只证明"你是谁"，这里再判"你能不能动这个"。
- * 前端权限矩阵可被改包绕过，所以关键动作必须在服务端再判一次。
+/* 写请求的角色守卫：token 只证明"你是谁"，这里再判"你能不能动这个"。
+ *
  *   - 新增 / 删除模号：仅主管、设计人员
- *   - 删除是靠 moldDel 打标记（内置模号）或从 molds 里移除（自建模号），两种都要拦
+ *     （删除是靠 moldDel 打标记或从 molds 里移除，两种都要拦）
+ *   - 供应商名录（sups）：必须带服务端签发的 supStamp 才放行
+ *     名录的增改删只能通过 /api/supplier/op（那里验了本人密码），
+ *     直接 POST /api/commit 塞一份改过的 sups 会被这里挡回去。
  */
-function guardCommit(who, prev, next) {
+async function guardCommit(env, who, prev, next) {
   const p = prev || {};
   const n = next || {};
 
@@ -260,10 +276,404 @@ function guardCommit(who, prev, next) {
       return '当前岗位无权新增或删除模号（仅主管 / 设计人员）';
     }
   }
+
+  /* 名录像不像被直接改过：没有有效签名一律拒绝。
+   * 首次播种（云端还没有任何供应商）例外，否则第一次上线写不进去。 */
+  if (JSON.stringify(p.sups || []) !== JSON.stringify(n.sups || [])) {
+    const stamped = await verifySupStamp(env, who, n.supStamp, n.sups);
+    if (!stamped) {
+      if (!p.sups || !p.sups.length) return null;
+      return '供应商变更需先通过密码验证，请刷新页面后重试';
+    }
+  }
   return null;
 }
 
-/* ---------------- 数据访问 ---------------- */
+/* ---------------- 供应商名录：编辑 / 删除 ---------------- */
+/*
+ * 判定顺序（任何一步不过就直接返回，不写库）：
+ *   1. 会话有效？        否 → 401 未登录或登录已过期
+ *   2. 操作人非空？      否 → 401 未识别到操作人
+ *   3. 角色在名单内？    否 → 403 无权限（含岗位已变更的情况）
+ *   4. 目标供应商存在？  否 → 404 已被他人删除
+ *   5. 数据版本一致？    否 → 409 已被他人更新（此时不校验密码，避免白白消耗尝试次数）
+ *   6. 密码非空？        否 → 400 请输入本人登录密码
+ *   7. 账号未锁定？      否 → 429 锁定中
+ *   8. 密码正确？        否 → 401 密码不正确（还可尝试 N 次）／429 已锁定 15 分钟
+ * 全过才改库：写一条变更流水 → 给 sups 打 HMAC 签名（供 /api/commit 校验）→ 同步 Git 仓库
+ */
+
+function isSupEditor(grp) { return SUP_GROUPS.indexOf(grp) >= 0; }
+
+function fail(error, status) { return { ok: false, error, status: status || 400 }; }
+
+/* 北京时间 '2026-12-01 16:40'，与前端 u.now() 同格式，方便和本地流水对齐 */
+function cnNow() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  const p = n => (n < 10 ? '0' + n : '' + n);
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) +
+    ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+}
+
+/* 校验"操作人本人"的登录密码。与登录共用 fail_count / lock_until，
+ * 所以不存在"这里可以无限猜密码"的旁路。 */
+async function verifySelfPwd(env, uid, pwd) {
+  if (!uid) return { ok: false, status: 401, error: '未识别到操作人，请返回首页重新选择身份并登录' };
+  const acc = await findAccount(env, uid);
+  if (!acc) return { ok: false, status: 401, error: '账号不存在，请返回首页重新登录' };
+  if (acc.active !== 1) return { ok: false, status: 403, error: '该账号已停用，无法执行此操作' };
+
+  const nowMs = Date.now();
+  if (acc.lock_until && Number(acc.lock_until) > nowMs) {
+    const left = Math.ceil((Number(acc.lock_until) - nowMs) / 60000);
+    return { ok: false, status: 429, error: `密码错误次数过多，请 ${left} 分钟后再试` };
+  }
+
+  const got = await hashPwd(pwd, acc.salt, acc.iter || PBKDF2_ITER);
+  if (!safeEqual(got, acc.pwd_hash)) {
+    const fails = (acc.fail_count || 0) + 1;
+    const lockUntil = fails >= MAX_FAIL ? nowMs + LOCK_MS : 0;
+    await env.DB.prepare('UPDATE accounts SET fail_count = ?, lock_until = ? WHERE uid = ?')
+      .bind(lockUntil ? 0 : fails, lockUntil, uid).run();
+    if (lockUntil) {
+      return { ok: false, status: 429, error: `密码连续错误 ${MAX_FAIL} 次，账号锁定 15 分钟`, remain: 0 };
+    }
+    const remain = MAX_FAIL - fails;
+    return { ok: false, status: 401, error: `密码不正确（还可尝试 ${remain} 次）`, remain };
+  }
+
+  if (acc.fail_count || acc.lock_until) {
+    await env.DB.prepare('UPDATE accounts SET fail_count = 0, lock_until = 0 WHERE uid = ?').bind(uid).run();
+  }
+  return { ok: true };
+}
+
+/* 名录签名：把「本次提交的 sups 内容 + 操作人 + 随机串」用服务端密钥做 HMAC。
+ * 只有 /api/supplier/op 通过密码校验后才会生成，客户端伪造不出来，
+ * 于是 /api/commit 能识别出"绕过密码直接改名录"的请求。 */
+async function supMac(env, uid, nonce, sups) {
+  const key = env.SUP_SECRET || 'mold-progress-sup-v1-fallback';
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const msg = uid + '|' + nonce + '|' + JSON.stringify(sups || []);
+  const sig = await crypto.subtle.sign('HMAC', k, enc.encode(msg));
+  return b64u(sig);
+}
+
+async function makeSupStamp(env, uid, sups) {
+  const nonce = randB64u(9);
+  return { n: nonce, sig: await supMac(env, uid, nonce, sups) };
+}
+
+async function verifySupStamp(env, who, stamp, sups) {
+  if (!stamp || !stamp.n || !stamp.sig) return false;
+  if (!who || !who.uid) return false;
+  const want = await supMac(env, who.uid, stamp.n, sups);
+  return safeEqual(want, String(stamp.sig));
+}
+
+const SUP_TEXT_LIMIT = { name: SUP_NAME_MAX, short: 8, cat: 20, catName: 20, contact: 20, phone: 30, addr: 80 };
+
+/* 逐字段校验 + 归一化，返回 { patch } 或 { error, status } */
+function checkSupPatch(input, list, selfId) {
+  const p = input && typeof input === 'object' ? input : {};
+  const out = {};
+
+  if (Object.prototype.hasOwnProperty.call(p, 'name')) {
+    const name = String(p.name || '').trim();
+    if (!name) return { error: '请填写供应商名称', status: 400 };
+    if (name.length > SUP_NAME_MAX) return { error: `供应商名称最多 ${SUP_NAME_MAX} 个字`, status: 400 };
+    const dup = (list || []).some(x => x && x.id !== selfId && x.name === name);
+    if (dup) return { error: '已存在同名供应商', status: 409 };
+    out.name = name;
+    if (!Object.prototype.hasOwnProperty.call(p, 'short')) out.short = name.slice(0, 4);
+  }
+
+  for (const f of ['short', 'cat', 'catName', 'contact', 'phone', 'addr']) {
+    if (!Object.prototype.hasOwnProperty.call(p, f)) continue;
+    const v = String(p[f] == null ? '' : p[f]).trim();
+    if (v.length > SUP_TEXT_LIMIT[f]) return { error: f + ' 超长', status: 400 };
+    out[f] = v;
+  }
+  if (out.contact && out.contact.length > 20) return { error: '联系人最多 20 个字', status: 400 };
+  if (out.phone && out.phone.length > 30) return { error: '电话最多 30 个字符', status: 400 };
+  if (out.addr && out.addr.length > 80) return { error: '地址最多 80 个字', status: 400 };
+  if (out.cat === '') return { error: '请选择供应商类别', status: 400 };
+  if (out.name && out.name.length > SUP_NAME_MAX) return { error: `供应商名称最多 ${SUP_NAME_MAX} 个字`, status: 400 };
+
+  if (Object.prototype.hasOwnProperty.call(p, 'email')) {
+    const email = String(p.email || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: '邮件格式不正确', status: 400 };
+    if (email.length > 60) return { error: '邮件最多 60 个字符', status: 400 };
+    out.email = email;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(p, 'lead')) {
+    const n = Number(p.lead);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > 999) {
+      return { error: '交期需为 0-999 的整数', status: 400 };
+    }
+    out.lead = n;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(p, 'on')) out.on = !!p.on;
+
+  if (!Object.keys(out).length) return { error: '没有需要修改的内容', status: 400 };
+  return { patch: out };
+}
+
+/* 改 / 删 / 新增：op = edit | del | add（add 不需要密码，其余必须） */
+async function supOp(env, who, body) {
+  const op = String(body.op || '');
+  if (['edit', 'del', 'add'].indexOf(op) < 0) return fail('未知操作类型', 400);
+
+  if (!who || !who.uid) return fail('未识别到操作人，请返回首页重新选择身份并登录', 401);
+  if (!isSupEditor(who.grp)) {
+    return fail('当前岗位无供应商维护权限（仅 ' + SUP_GROUP_TEXT + ' 可操作）', 403);
+  }
+
+  const state0 = await getState(env);
+  const data = state0.data;
+  if (!data || !Array.isArray(data.sups)) return fail('云端名录尚未初始化，请刷新页面后重试', 409);
+
+  let idx = -1;
+  let before = null;
+  if (op !== 'add') {
+    const id = String(body.id || '');
+    if (!id) return fail('缺少供应商标识', 400);
+    idx = data.sups.findIndex(x => x && x.id === id);
+    if (idx < 0) return fail('该供应商不存在或已被他人删除，请刷新后重试', 404);
+    before = data.sups[idx];
+  }
+
+  // 版本先对齐再验密码：冲突时提示刷新，不白扣一次密码尝试
+  if (typeof body.row_ver !== 'number' || body.row_ver !== state0.row_ver) {
+    return {
+      ok: false, conflict: true, status: 409,
+      error: '名录已被他人更新，已为你载入最新数据，请重试',
+      current: state0
+    };
+  }
+
+  if (op !== 'add') {
+    const pwd = String(body.pwd || '');
+    if (!pwd) return fail('请输入你本人的登录密码', 400);
+    const v = await verifySelfPwd(env, who.uid, pwd);
+    if (!v.ok) return fail(v.error, v.status);
+  }
+
+  let action = 'update';
+  let target = '';
+  let text = '';
+
+  if (op === 'del') {
+    data.sups.splice(idx, 1);
+    action = 'delete';
+    target = before.name;
+    text = '删除供应商「' + before.name + '」';
+  } else if (op === 'add') {
+    const r = checkSupPatch(body.patch, data.sups, '');
+    if (r.error) return fail(r.error, r.status);
+    const id = 'sp-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const row = Object.assign({
+      id, name: r.patch.name, short: (r.patch.name || '').slice(0, 4),
+      cat: 'other', catName: '其他外协', contact: '', phone: '', email: '', addr: '', lead: 0, on: true
+    }, r.patch);
+    data.sups.push(row);
+    action = 'add';
+    target = row.name;
+    text = '新增供应商「' + row.name + '」';
+  } else {
+    const r = checkSupPatch(body.patch, data.sups, before.id);
+    if (r.error) return fail(r.error, r.status);
+    Object.keys(r.patch).forEach(k => { before[k] = r.patch[k]; });
+    target = before.name;
+    const keys = Object.keys(r.patch);
+    const desc = keys.map(k => {
+      const map = { name: '名称', short: '简称', cat: '类别', catName: '类别名', contact: '联系人', phone: '电话', email: '邮件', addr: '地址', lead: '交期', on: '状态' };
+      if (k === 'on') return r.patch.on ? '启用' : '停用';
+      return (map[k] || k) + '→' + r.patch[k];
+    }).join('，');
+    text = '修改供应商「' + before.name + '」：' + desc;
+  }
+
+  data.logs = Array.isArray(data.logs) ? data.logs : [];
+  data.logs.unshift({
+    id: 'lg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    no: '', name: text, from: '', to: '',
+    by: who.name, byId: who.uid, at: cnNow()
+  });
+  if (data.logs.length > 300) data.logs.length = 300;
+
+  data.supStamp = await makeSupStamp(env, who.uid, data.sups);
+  data.updatedAt = new Date().toISOString();
+
+  const r = await commit(env, data, body.row_ver);
+  if (!r.ok) {
+    return {
+      ok: false, conflict: true, status: 409,
+      error: '名录已被他人更新，已为你载入最新数据，请重试',
+      current: r.current
+    };
+  }
+
+  /* 仓库同步：更新 / 删除必须同步；新增也顺手同步，避免仓库与实际越走越远 */
+  const sync = await gitSync(env, action, who, target, data.sups);
+
+  return {
+    ok: true, row_ver: r.row_ver, sups: data.sups, logs: data.logs, sync,
+    msg: (op === 'del' ? '已删除 ' : op === 'add' ? '已添加 ' : '已保存 ') + target
+  };
+}
+
+/* ---------------- Git 仓库同步 ----------------
+ *
+ * 云端 D1 是唯一事实来源，仓库里的 data/suppliers.json 是它的只读镜像（留痕 + 可追溯）。
+ * 触发时机：/api/supplier/op 成功写库之后（新增 / 修改 / 删除都触发），
+ *           以及人工点「重试」（POST /api/supplier/sync/retry）。
+ * 同步内容：全量供应商快照（不是增量），所以重复提交也不会把文件写乱。
+ * 失败策略：不阻塞业务、不回滚数据；单次 4s 超时，失败后立即再补一次；
+ *           最终结果写进 git_sync_log，前端「仓库同步」状态条可查看并手动重试。
+ */
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+/* UTF-8 字符串 → base64（Workers 里 btoa 只吃 latin1，必须自己转字节） */
+function toB64(str) {
+  const bytes = enc.encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+async function ghFetch(url, opt, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms || GIT_TIMEOUT);
+  try {
+    return await fetch(url, Object.assign({}, opt, { signal: ctl.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* 读一次现有文件拿 sha（不存在则新建），再 PUT 覆盖 */
+async function putRepoFile(env, text, message) {
+  const token = env.GITHUB_TOKEN;
+  const repo = env.GIT_REPO || 'FelixChang84/mold-progress';
+  const branch = env.GIT_BRANCH || 'main';
+  const file = env.GIT_PATH || 'data/suppliers.json';
+  const url = 'https://api.github.com/repos/' + repo + '/contents/' +
+    file.split('/').map(encodeURIComponent).join('/');
+  const headers = {
+    'Authorization': 'Bearer ' + token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'mold-progress-worker'
+  };
+
+  let sha = '';
+  try {
+    const g = await ghFetch(url + '?ref=' + encodeURIComponent(branch), { headers }, GIT_TIMEOUT);
+    if (g.ok) {
+      const j = await g.json().catch(() => ({}));
+      sha = (j && j.sha) || '';
+    } else if (g.status === 401 || g.status === 403) {
+      return { ok: false, fatal: true, error: '仓库令牌无写权限（HTTP ' + g.status + '）' };
+    }
+  } catch (e) {
+    return { ok: false, error: '读取仓库文件超时' };
+  }
+
+  const payload = { message, content: toB64(text), branch };
+  if (sha) payload.sha = sha;
+
+  try {
+    const p = await ghFetch(url, {
+      method: 'PUT',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, headers),
+      body: JSON.stringify(payload)
+    }, GIT_TIMEOUT + 2000);
+    const j = await p.json().catch(() => ({}));
+    if (p.ok) return { ok: true, sha: (j.content && j.content.sha) || '' };
+    if (p.status === 409 || p.status === 422) {
+      return { ok: false, retry: true, error: '仓库文件版本冲突（HTTP ' + p.status + '）' };
+    }
+    if (p.status === 401 || p.status === 403) {
+      return { ok: false, fatal: true, error: '仓库令牌无写权限（HTTP ' + p.status + '）' };
+    }
+    return { ok: false, retry: p.status >= 500, error: '写入仓库失败（HTTP ' + p.status + '）' };
+  } catch (e) {
+    return { ok: false, retry: true, error: '写入仓库超时' };
+  }
+}
+
+async function logGitSync(env, row) {
+  try {
+    await env.DB.prepare(
+      'INSERT INTO git_sync_log (at, action, actor, target, status, message, sha, attempt) VALUES (?,?,?,?,?,?,?,?)'
+    ).bind(row.at, row.action, row.actor, row.target, row.status, row.message || '', row.sha || '', row.attempt || 1).run();
+    await env.DB.prepare(
+      'DELETE FROM git_sync_log WHERE id NOT IN (SELECT id FROM git_sync_log ORDER BY id DESC LIMIT 60)'
+    ).run();
+  } catch (e) { /* 日志表缺失 / 写失败都不该影响业务 */ }
+}
+
+async function gitSync(env, action, who, target, sups) {
+  const at = new Date().toISOString();
+  const actor = (who && who.name) || '';
+  const base = { at, action, actor, target: target || '' };
+
+  if (!env.GITHUB_TOKEN) {
+    const message = '未配置 GITHUB_TOKEN，跳过仓库同步（数据已存云端）';
+    await logGitSync(env, Object.assign({}, base, { status: 'unconfigured', message }));
+    return { status: 'unconfigured', at, msg: '已保存到云端 · 仓库同步未配置' };
+  }
+
+  const list = sups || [];
+  const text = JSON.stringify({
+    updatedAt: at,
+    updatedBy: actor,
+    action,
+    target: target || '',
+    count: list.length,
+    suppliers: list
+  }, null, 2) + '\n';
+  const verb = action === 'delete' ? '删除' : (action === 'add' ? '新增' : '更新');
+  const message = 'chore(suppliers): ' + verb + '供应商「' + (target || '全量') + '」 · ' + actor;
+
+  let last = { ok: false, error: '未执行' };
+  let attempt = 0;
+  for (let i = 1; i <= GIT_TRY; i++) {
+    attempt = i;
+    last = await putRepoFile(env, text, message);
+    if (last.ok) break;
+    if (last.fatal) break;                       // 令牌没权限，重试也没用
+    if (i < GIT_TRY) await sleep(600 * i);       // 冲突 / 超时再补一次
+  }
+
+  if (last.ok) {
+    await logGitSync(env, Object.assign({}, base, { status: 'ok', message: '已提交 ' + attempt + ' 次', sha: last.sha, attempt }));
+    return { status: 'ok', at, sha: last.sha, msg: '已同步到仓库' };
+  }
+  await logGitSync(env, Object.assign({}, base, { status: 'failed', message: last.error || '同步失败', attempt }));
+  return { status: 'failed', at, msg: '已保存到云端 · 仓库同步失败（可重试）', error: last.error };
+}
+
+async function lastGitSync(env) {
+  try {
+    const r = await env.DB.prepare(
+      'SELECT at, action, actor, target, status, message, sha, attempt FROM git_sync_log ORDER BY id DESC LIMIT 5'
+    ).all();
+    return (r.results || []).map(x => ({
+      at: x.at, action: x.action, actor: x.actor, target: x.target,
+      status: x.status, message: x.message, sha: x.sha, attempt: x.attempt
+    }));
+  } catch (e) {
+    return [];
+  }
+}
+
 
 async function getState(env) {
   const row = await env.DB.prepare('SELECT data, row_ver FROM app_state WHERE id = 1').first();
@@ -492,11 +902,48 @@ export default {
 
         // 服务端二次校验：关键业务动作不能只信前端权限矩阵
         const prev = await getState(env);
-        const guard = guardCommit(who, prev.data, body.data);
+        const guard = await guardCommit(env, who, prev.data, body.data);
         if (guard) return reply({ ok: false, error: guard }, 403);
 
         const r = await commit(env, body.data, body.row_ver);
         return reply(r, r.ok ? 200 : 409);
+      }
+
+      /* 供应商名录：改 / 删 / 新增（服务端判角色 + 判本人密码 + 同步仓库） */
+      if (method === 'POST' && path === '/api/supplier/op') {
+        let body;
+        try { body = await request.json(); } catch (e) {
+          return reply({ ok: false, error: '请求格式错误' }, 400);
+        }
+        const r = await supOp(env, who, body);
+        const status = r.ok ? 200 : (r.status || 400);
+        return reply(r, status);
+      }
+
+      if (method === 'GET' && path === '/api/supplier/sync') {
+        if (!isSupEditor(who.grp)) {
+          return reply({ ok: false, error: '当前岗位无供应商维护权限（仅 ' + SUP_GROUP_TEXT + ' 可操作）' }, 403);
+        }
+        return reply({
+          ok: true,
+          configured: !!env.GITHUB_TOKEN,
+          repo: env.GIT_REPO || 'FelixChang84/mold-progress',
+          branch: env.GIT_BRANCH || 'main',
+          path: env.GIT_PATH || 'data/suppliers.json',
+          last: await lastGitSync(env)
+        }, 200);
+      }
+
+      if (method === 'POST' && path === '/api/supplier/sync/retry') {
+        if (!isSupEditor(who.grp)) {
+          return reply({ ok: false, error: '当前岗位无供应商维护权限（仅 ' + SUP_GROUP_TEXT + ' 可操作）' }, 403);
+        }
+        const st = await getState(env);
+        if (!st.data || !Array.isArray(st.data.sups)) {
+          return reply({ ok: false, error: '云端名录尚未初始化' }, 409);
+        }
+        const sync = await gitSync(env, 'retry', who, '全量名录', st.data.sups);
+        return reply({ ok: true, sync }, 200);
       }
 
       if (method === 'POST' && path === '/api/pwd') {

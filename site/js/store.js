@@ -1143,18 +1143,82 @@ function suppliers(cat) {
   return { groups: groups, total: total, off: off, cats: seed.CATS };
 }
 
-function addSupplier(o) {
-  var s = state();
-  var name = (o.name || '').trim();
-  if (!name) return { ok: false, msg: '请填写供应商名称' };
-  var dup = false;
-  s.sups.forEach(function (x) {
-    if (x.name === name) dup = true;
+/* ================= 供应商名录：改 / 删 / 新增 =================
+ * 与其它业务不同，这里不再"本地改完整包上云"，而是逐次调后端：
+ *   后端判角色（主管 / 设计 / 采购）→ 判本人登录密码 → 版本校验 → 写库 → 同步 Git 仓库
+ * 前端只做预检和展示，真正的判定在服务端；本地拿到的 sups 以服务端返回为准。
+ */
+var SUP_ERR_NOBODY = '未识别到操作人，请返回首页重新选择身份并登录';
+var SUP_ERR_NOPERM = '当前岗位无供应商维护权限（仅主管 / 设计 / 采购 可操作）';
+
+function supGuard(op, pwd) {
+  if (!authUser || !authUser.uid) return SUP_ERR_NOBODY;
+  if (!perm.allows(authUser.uid, 'supplier')) return SUP_ERR_NOPERM;
+  if (op !== 'add' && !pwd) return '请输入你本人的登录密码';
+  return null;
+}
+
+/* op: 'edit' | 'del' | 'add'；edit/del 必须带本人登录密码 */
+function supplierOp(op, id, patch, pwd) {
+  var bad = supGuard(op, pwd);
+  if (bad) return Promise.resolve({ ok: false, msg: bad });
+
+  var body = { op: op, row_ver: baseline.row_ver };
+  if (id) body.id = id;
+  if (patch) body.patch = patch;
+  if (pwd) body.pwd = pwd;
+
+  return api('POST', '/api/supplier/op', body).then(function (r) {
+    if (r && r.ok) {
+      baseline.row_ver = r.row_ver; baseline.has = true;
+      var s = state();
+      if (Array.isArray(r.sups)) s.sups = r.sups;
+      if (Array.isArray(r.logs)) s.logs = r.logs;
+      s.supVer = SUP_VER;
+      cache = s;
+      write(s);
+      return { ok: true, msg: r.msg || '已保存', sync: r.sync || { status: 'unknown' } };
+    }
+    if (r && r.conflict && r.current) {
+      baseline.row_ver = r.current.row_ver; baseline.has = true;
+      if (r.current.data) {
+        var cur = state();
+        mergeInto(cur, r.current.data);
+        if (authUser && authUser.uid) cur.user = authUser.uid;
+        cache = cur;
+        write(cur);
+      }
+      return { ok: false, conflict: true, msg: (r && r.error) || '名录已被他人更新，请重试' };
+    }
+    return { ok: false, msg: (r && r.error) || '操作未生效，请稍后重试' };
+  }, function (e) {
+    return { ok: false, msg: (e && e.unauth) ? '登录已过期，请重新登录' : '网络异常，操作未生效' };
   });
-  if (dup) return { ok: false, msg: '该供应商已存在' };
-  var id = 'sp-' + Date.now().toString(36);
-  s.sups.push({
-    id: id,
+}
+
+/* 仓库同步状态：最后一次成功/失败的时间与原因 */
+function supplierSync() {
+  return api('GET', '/api/supplier/sync').then(function (r) {
+    if (!r || !r.ok) return { ok: false, msg: (r && r.error) || '查询失败' };
+    return { ok: true, configured: !!r.configured, repo: r.repo, path: r.path, last: r.last || [] };
+  }, function () {
+    return { ok: false, msg: '网络异常，无法查询仓库同步状态' };
+  });
+}
+
+function supplierSyncRetry() {
+  return api('POST', '/api/supplier/sync/retry', {}).then(function (r) {
+    if (r && r.ok) return { ok: true, msg: (r.sync && r.sync.msg) || '已重试', sync: r.sync };
+    return { ok: false, msg: (r && r.error) || '重试失败' };
+  }, function () {
+    return { ok: false, msg: '网络异常，重试失败' };
+  });
+}
+
+function addSupplier(o) {
+  var name = (o.name || '').trim();
+  if (!name) return Promise.resolve({ ok: false, msg: '请填写供应商名称' });
+  return supplierOp('add', '', {
     name: name,
     short: (o.short || name).slice(0, 4),
     cat: o.cat || 'other',
@@ -1166,22 +1230,14 @@ function addSupplier(o) {
     lead: Number(o.lead) || 0,
     on: true
   });
-  pushLog(s, '新增供应商「' + name + '」');
-  commit(s);
-  return { ok: true, id: id };
 }
 
-function toggleSupplier(id) {
-  var s = state();
+/* 启停属于"编辑"：同样要验本人密码，避免出现一条不要密码的暗门 */
+function toggleSupplier(id, pwd) {
   var hit = null;
-  s.sups.forEach(function (x) {
-    if (x.id === id) hit = x;
-  });
-  if (!hit) return { ok: false, msg: '供应商不存在' };
-  hit.on = !hit.on;
-  pushLog(s, (hit.on ? '启用' : '停用') + '供应商「' + hit.name + '」');
-  commit(s);
-  return { ok: true, on: hit.on };
+  state().sups.forEach(function (x) { if (x.id === id) hit = x; });
+  if (!hit) return Promise.resolve({ ok: false, msg: '供应商不存在或已被他人删除' });
+  return supplierOp('edit', id, { on: !hit.on }, pwd);
 }
 
 /* ---------------- 外发分派（采购登记：模胚 / 热流道 / 零件 / 工序） ---------------- */
@@ -2701,6 +2757,9 @@ module.exports = {
   supName: supName,
   supById: supById,
   addSupplier: addSupplier,
+  supplierOp: supplierOp,
+  supplierSync: supplierSync,
+  supplierSyncRetry: supplierSyncRetry,
   toggleSupplier: toggleSupplier,
   // 外发分派
   assignOf: assignOf,

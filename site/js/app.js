@@ -146,6 +146,9 @@
     $('view').style.display = 'none';
     $('foot').style.display = 'none';
     renderGate();
+    // 从工作台点品牌进来的，给一条"返回"的退路，不必重输密码
+    var back = $('gateBack');
+    if (back) back.hidden = !store.getAuthUser();
     window.scrollTo(0, 0);
     try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
@@ -330,6 +333,8 @@
     else if (cur.view === 'mine') view.innerHTML = vMine();
     else if (cur.view === 'detail') view.innerHTML = vDetail(cur.no);
     $('foot').textContent = '云端协同 · ' + store.members().length + ' 人 · ' + store.listMolds().length + ' 套模';
+    // 供应商名录开着时顺手拉一次仓库同步状态（只有有权限的人才会看到这条）
+    if (cur.view === 'supply' && !isGate() && canSee('supplier')) loadSupSync();
   }
 
   function renderTopbar() {
@@ -666,6 +671,7 @@
     // 供应商名录
     var sups = store.suppliers();
     h += '<div class="sec-hd"><div class="card-ttl">供应商名录</div>' + (canSee('supplier') ? '<button class="btn btn-line btn-sm" data-action="add-supplier">＋ 新增供应商</button>' : '') + '</div>';
+    if (canSee('supplier')) h += supSyncBar();
     sups.groups.forEach(function (g) {
       h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">' + esc(g.name) + '</div><div class="card-sub">' + g.list.length + ' 家</div></div><div class="card-bd"><div class="tbl-wrap"><table class="tbl tbl-sup"><thead><tr><th>名称</th><th>联系人 / 电话</th><th>邮件</th><th>地址</th><th>交期(天)</th><th>状态</th><th></th></tr></thead><tbody>';
       g.list.forEach(function (s) {
@@ -674,7 +680,10 @@
         h += '<td class="tiny mono">' + (s.email ? '<a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a>' : '<span class="mut">—</span>') + '</td>';
         h += '<td class="tiny mut">' + (s.addr ? esc(s.addr) : '—') + '</td>';
         h += '<td class="num">' + s.lead + '</td><td><span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span></td>';
-        h += '<td style="text-align:right">' + (canSee('supplier') ? '<button class="btn btn-line btn-sm" data-action="toggle-supplier" data-id="' + esc(s.id) + '">' + (s.on ? '停用' : '启用') + '</button>' : '') + '</td></tr>';
+        h += '<td style="text-align:right;white-space:nowrap">' + (canSee('supplier')
+          ? '<button class="btn btn-line btn-sm" data-action="edit-supplier" data-id="' + esc(s.id) + '">编辑</button> ' +
+            '<button class="btn btn-line btn-sm btn-del" data-action="del-supplier" data-id="' + esc(s.id) + '" data-name="' + esc(s.name) + '">删除</button>'
+          : '') + '</td></tr>';
       });
       h += '</tbody></table></div></div></div>';
     });
@@ -1058,27 +1067,223 @@
     ]);
   }
 
-  /* 供应商 */
+  /* ================= 供应商：编辑 / 删除（角色 + 本人密码） =================
+   * 前端只做三件事：拦住没权限的人、提示要输密码、把结果据实回显。
+   * 角色判定、密码校验、版本冲突、仓库同步全部在服务端做（改了前端也绕不过去）。
+   */
+  var supSync = { data: null };
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtSyncAt(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function supSyncBar() {
+    var d = supSync.data;
+    var cls = 'sup-sync';
+    var txt = '仓库同步 · 查询中…';
+    var btn = '';
+    if (d) {
+      var last = (d.last && d.last[0]) || null;
+      if (d.configured === false) {
+        cls += ' warn';
+        txt = 'Git 仓库同步未配置（数据已存云端）';
+        btn = '<button class="btn btn-line btn-sm" data-action="retry-sup-sync">重试</button>';
+      } else if (!last) {
+        txt = 'Git 仓库同步就绪 · 尚无变更记录';
+      } else if (last.status === 'ok') {
+        cls += ' ok';
+        txt = 'Git 仓库已同步 · ' + fmtSyncAt(last.at) + (last.target ? ' · ' + last.target : '');
+      } else if (last.status === 'failed') {
+        cls += ' err';
+        txt = 'Git 仓库同步失败 · ' + fmtSyncAt(last.at) + ' · ' + (last.message || '未知原因');
+        btn = '<button class="btn btn-line btn-sm" data-action="retry-sup-sync">重试</button>';
+      } else {
+        cls += ' warn';
+        txt = 'Git 仓库同步未配置（数据已存云端）';
+        btn = '<button class="btn btn-line btn-sm" data-action="retry-sup-sync">重试</button>';
+      }
+    }
+    return '<div class="' + cls + '" id="supSyncBar"><span class="sup-sync-t">' + esc(txt) + '</span>' + btn + '</div>';
+  }
+
+  function loadSupSync() {
+    store.supplierSync().then(function (r) {
+      supSync.data = r.ok ? r : { configured: true, last: [] };
+      var el = $('supSyncBar');
+      if (el) el.outerHTML = supSyncBar();
+    });
+  }
+
+  function findSup(id) {
+    var hit = null;
+    store.suppliers().groups.forEach(function (g) {
+      g.list.forEach(function (x) { if (x.id === id) hit = x; });
+    });
+    return hit;
+  }
+
+  /* 弹窗里统一的错误位：密码错、冲突、校验不过都显示在这里，不靠一闪而过的 toast */
+  function modalErr(md, msg) {
+    var el = md.querySelector('#fErr');
+    if (el) { el.textContent = msg || ''; el.style.display = msg ? '' : 'none'; }
+  }
+  function busy(md, on, text) {
+    var b = md.querySelector('[data-ok]');
+    if (!b) return;
+    b.disabled = !!on;
+    b.textContent = on ? (text || '处理中…') : (b.getAttribute('data-txt') || '保存');
+  }
+
+  function pwdField() {
+    var u = store.getAuthUser();
+    var who = u ? (u.name + ' · ' + (GROUP_NAME[u.grp] || '')) : '未识别';
+    return '<div class="field" style="margin-top:2px"><label>你本人的登录密码 *</label>' +
+      '<input id="fPwd2" type="password" autocomplete="current-password" placeholder="输入当前登录账号的密码" /></div>' +
+      '<div class="tiny mut" style="margin-top:6px">操作人：' + esc(who) + ' · 密码由服务端校验，连续输错 5 次锁定 15 分钟</div>' +
+      '<div class="form-err" id="fErr" style="display:none"></div>';
+  }
+
+  /* 统一提交：拿密码 → 调服务端 → 成功关窗并刷新，失败留在窗内显示原因 */
+  function submitSupOp(md, op, id, patch, okText, done) {
+    var inp = md.querySelector('#fPwd2');
+    var pwd = inp ? inp.value : '';
+    modalErr(md, '');
+    if (!pwd) { modalErr(md, '请输入你本人的登录密码'); if (inp) inp.focus(); return; }
+    busy(md, true, '验证中…');
+    store.supplierOp(op, id, patch, pwd).then(function (r) {
+      if (r && r.ok) {
+        var s = r.sync || {};
+        var tip = r.msg || '已保存';
+        if (s.status === 'ok') tip += ' · 已同步到仓库';
+        else if (s.status === 'failed') tip += ' · 仓库同步失败，可点「重试」';
+        else if (s.status === 'unconfigured') tip += ' · 仓库同步未配置';
+        toast(tip, s.status === 'failed' ? 'err' : '');
+        if (done) done();
+        if (md._close) md._close();
+        render();
+        loadSupSync();
+      } else {
+        busy(md, false, okText);
+        modalErr(md, (r && r.msg) || '操作未生效，请稍后重试');
+        if (inp) { inp.value = ''; inp.focus(); }
+        if (r && r.conflict) setTimeout(function () { if (md._close) md._close(); render(); }, 1200);
+      }
+    });
+  }
+
+  function openEditSupplier(id) {
+    var s = findSup(id);
+    if (!s) { toast('供应商不存在或已被他人删除', 'err'); render(); return; }
+    var cats = store.cats;
+    var body =
+      '<div class="field"><label>供应商名称 *</label><input id="fName" value="' + esc(s.name) + '" /></div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label>类别</label><select id="fCat">' + cats.map(function (c) {
+          return '<option value="' + c.code + '"' + (c.code === s.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+        }).join('') + '</select></div>' +
+        '<div class="field"><label>交期(天)</label><input id="fLead" type="number" value="' + s.lead + '" /></div>' +
+      '</div>' +
+      '<div class="field-row">' +
+        '<div class="field"><label>联系人</label><input id="fContact" value="' + esc(s.contact) + '" /></div>' +
+        '<div class="field"><label>电话</label><input id="fPhone" value="' + esc(s.phone) + '" /></div>' +
+      '</div>' +
+      '<div class="field"><label>邮件</label><input id="fEmail" type="email" inputmode="email" autocomplete="off" value="' + esc(s.email) + '" placeholder="如 name@example.com" /></div>' +
+      '<div class="field"><label>地址</label><input id="fAddr" value="' + esc(s.addr) + '" placeholder="选填，可填详细到门牌" /></div>' +
+      '<div class="field"><label>合作状态</label><select id="fOn"><option value="1"' + (s.on ? ' selected' : '') + '>合作中</option><option value="0"' + (s.on ? '' : ' selected') + '>已停用</option></select></div>' +
+      pwdField();
+    var md = openModal({
+      title: '编辑供应商 · ' + s.name, body, okText: '保存修改',
+      onOk: function (m) {
+        var name = m.querySelector('#fName').value.trim();
+        if (!name) { modalErr(m, '请填写供应商名称'); return false; }
+        var email = m.querySelector('#fEmail').value.trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { modalErr(m, '邮件格式不正确'); return false; }
+        var lead = Number(m.querySelector('#fLead').value);
+        if (!isFinite(lead) || Math.floor(lead) !== lead || lead < 0 || lead > 999) { modalErr(m, '交期需为 0-999 的整数'); return false; }
+        var cat = m.querySelector('#fCat').value;
+        var patch = {
+          name: name, cat: cat, lead: lead,
+          contact: m.querySelector('#fContact').value.trim(),
+          phone: m.querySelector('#fPhone').value.trim(),
+          email: email,
+          addr: m.querySelector('#fAddr').value.trim(),
+          on: m.querySelector('#fOn').value === '1'
+        };
+        submitSupOp(m, 'edit', id, patch, '保存修改');
+        return false;   // 等异步结果
+      }
+    });
+    var ok = md.querySelector('[data-ok]'); if (ok) ok.setAttribute('data-txt', '保存修改');
+    var inp = md.querySelector('#fPwd2');
+    if (inp) {
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); } });
+    }
+  }
+
+  function openDelSupplier(id, name) {
+    var s = findSup(id);
+    var nm = (s && s.name) || name || '';
+    var body =
+      '<div class="del-warn">' +
+        '<div class="del-warn-t">删除后不可恢复</div>' +
+        '<div class="del-warn-d">将从名录中移除「' + esc(nm) + '」。已登记的外发记录会保留供应商名称文本，历史进度不受影响；之后新建外发时不能再选到它。</div>' +
+      '</div>' + pwdField();
+    var md = openModal({
+      title: '删除供应商 · ' + nm, body, okText: '确认删除', danger: true,
+      onOk: function (m) { submitSupOp(m, 'del', id, null, '确认删除'); return false; }
+    });
+    var ok = md.querySelector('[data-ok]');
+    if (ok) { ok.setAttribute('data-txt', '确认删除'); ok.classList.remove('btn-pri'); ok.classList.add('btn-danger'); }
+    var inp = md.querySelector('#fPwd2');
+    if (inp) {
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (ok) ok.click(); } });
+    }
+  }
+
+  /* 供应商 · 新增（新增不要求密码，仍受角色限制） */
   function openAddSupplier() {
     var cats = store.cats;
     var body =
       '<div class="field"><label>供应商名称 *</label><input id="fName" /></div>' +
-      '<div class="field-row"><div class="field"><label>类别</label><select id="fCat">' + cats.map(function (c) { return '<option value="' + c.code + '">' + c.name + '</option>'; }).join('') + '</select></div><div class="field"><label>交期(天)</label><input id="fLead" type="number" value="5" /></div></div>' +
+      '<div class="field-row"><div class="field"><label>类别</label><select id="fCat">' + cats.map(function (c) { return '<option value="' + c.code + '">' + esc(c.name) + '</option>'; }).join('') + '</select></div><div class="field"><label>交期(天)</label><input id="fLead" type="number" value="5" /></div></div>' +
       '<div class="field-row"><div class="field"><label>联系人</label><input id="fContact" /></div><div class="field"><label>电话</label><input id="fPhone" /></div></div>' +
       '<div class="field"><label>邮件</label><input id="fEmail" type="email" inputmode="email" autocomplete="off" placeholder="如 name@example.com" /></div>' +
-      '<div class="field"><label>地址</label><input id="fAddr" placeholder="选填，可填详细到门牌" /></div>';
-    openModal({
-      title: '新增供应商', body: body, okText: '添加',
-      onOk: function (modal) {
-        var name = modal.querySelector('#fName').value.trim();
-        if (!name) { toast('请填写供应商名称', 'err'); return false; }
-        var email = modal.querySelector('#fEmail').value.trim();
-        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('邮件格式不对', 'err'); return false; }
-        var r = store.addSupplier({ name: name, cat: modal.querySelector('#fCat').value, lead: modal.querySelector('#fLead').value, contact: modal.querySelector('#fContact').value, phone: modal.querySelector('#fPhone').value, email: email, addr: modal.querySelector('#fAddr').value });
-        if (r && r.ok) { toast('已添加 ' + name); render(); }
-        else { toast((r && r.msg) || '添加失败', 'err'); return false; }
+      '<div class="field"><label>地址</label><input id="fAddr" placeholder="选填，可填详细到门牌" /></div>' +
+      '<div class="form-err" id="fErr" style="display:none"></div>';
+    var md = openModal({
+      title: '新增供应商', body, okText: '添加',
+      onOk: function (m) {
+        var name = m.querySelector('#fName').value.trim();
+        if (!name) { modalErr(m, '请填写供应商名称'); return false; }
+        var email = m.querySelector('#fEmail').value.trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { modalErr(m, '邮件格式不正确'); return false; }
+        modalErr(m, '');
+        busy(m, true, '保存中…');
+        store.addSupplier({
+          name: name, cat: m.querySelector('#fCat').value, lead: m.querySelector('#fLead').value,
+          contact: m.querySelector('#fContact').value, phone: m.querySelector('#fPhone').value,
+          email: email, addr: m.querySelector('#fAddr').value
+        }).then(function (r) {
+          if (r && r.ok) {
+            toast('已添加 ' + name);
+            if (m._close) m._close();
+            render();
+            loadSupSync();
+          } else {
+            busy(m, false, '添加');
+            modalErr(m, (r && r.msg) || '添加失败');
+          }
+        });
+        return false;
       }
     });
+    var ok = md.querySelector('[data-ok]'); if (ok) ok.setAttribute('data-txt', '添加');
   }
 
   /* ================= 事件委托 ================= */
@@ -1124,7 +1329,15 @@
     else if (act === 'rm-member') removeMember(id);
     else if (act === 'reset-pwd') openResetPwd(id, el.getAttribute('data-name') || '');
     else if (act === 'add-supplier') openAddSupplier();
-    else if (act === 'toggle-supplier') { var r = store.toggleSupplier(id); toast((r && r.on) ? '已启用' : '已停用', (r && r.ok) ? '' : 'err'); if (r && r.ok) render(); }
+    else if (act === 'edit-supplier') openEditSupplier(id);
+    else if (act === 'del-supplier') openDelSupplier(id, el.getAttribute('data-name') || '');
+    else if (act === 'retry-sup-sync') {
+      toast('正在重试仓库同步…');
+      store.supplierSyncRetry().then(function (r) {
+        toast((r && r.ok) ? (r.msg || '已重试') : ((r && r.msg) || '重试失败'), r && r.ok && r.sync && r.sync.status === 'ok' ? '' : 'err');
+        loadSupSync();
+      });
+    }
   });
 
   /* tab 切换 */
@@ -1133,6 +1346,22 @@
     if (b) go(b.getAttribute('data-view'));
   });
   document.getElementById('whoBox').addEventListener('click', openWho);
+
+  /* 品牌区点击 = 回到首页重新选身份（标题栏只留一个入口，不再挤一个"切换"按钮） */
+  var brandEl = document.querySelector('.brand');
+  if (brandEl) {
+    brandEl.setAttribute('role', 'button');
+    brandEl.setAttribute('tabindex', '0');
+    brandEl.setAttribute('title', '返回首页 · 重新选择身份');
+    brandEl.addEventListener('click', function () {
+      if (!isGate()) showGate();
+    });
+    brandEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!isGate()) showGate(); }
+    });
+  }
+  var gateBackEl = document.getElementById('gateBack');
+  if (gateBackEl) gateBackEl.addEventListener('click', function () { showApp(); });
   document.getElementById('cloudPill').addEventListener('click', function () {
     store.cloudRetry().then(function () { render(); });
   });
