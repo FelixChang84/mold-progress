@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-01T08:47:18.197Z",
+  "updatedAt": "2026-12-01T08:47:27.132Z",
   "updatedBy": "唐明姚",
-  "action": "add",
+  "action": "update",
   "target": "UI测试-供应商",
   "count": 20,
   "suppliers": [
@@ -262,7 +262,7 @@
       "phone": "",
       "email": "",
       "addr": "",
-      "lead": 2,
+      "lead": 3,
       "on": true
     }
   ]
