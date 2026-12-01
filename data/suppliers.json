@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-01T08:57:42.884Z",
+  "updatedAt": "2026-12-01T08:57:59.238Z",
   "updatedBy": "唐明姚",
-  "action": "add",
+  "action": "update",
   "target": "模拟器测试-待删",
   "count": 20,
   "suppliers": [
@@ -262,7 +262,7 @@
       "phone": "",
       "email": "",
       "addr": "",
-      "lead": 4,
+      "lead": 9,
       "on": true
     }
   ]
