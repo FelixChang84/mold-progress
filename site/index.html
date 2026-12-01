@@ -337,6 +337,7 @@ button { font-family: inherit; }
 
 /* ===== 身份选择首页 ===== */
 .gate { min-height: 100vh; background: linear-gradient(180deg, #F4F5F7 0%, #EAF0F8 100%); display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 64px; transition: opacity .18s ease, transform .18s ease; }
+.gate[hidden] { display: none; }
 .gate-leave { opacity: 0; transform: translateY(-8px); }
 .gate-in { width: 100%; max-width: 720px; }
 
@@ -539,8 +540,8 @@ button { font-family: inherit; }
      - securityJsCode：同处申请的「安全密钥」（2021-12-02 之后申请的 key 必填）
      未配置时，首页地图自动降级为静态地址卡（含公司名/地址/导航按钮），不影响其它功能。 */
   window.AMAP_CONFIG = {
-    key: '7947f990b201396e729fb2c42ee143bf',
-    securityJsCode: 'cba280c00722b8d3adc1c3b3501f3bf3'
+    key: '7947690b202136fc728f2b42aef14b0f',
+    securityJsCode: 'cba28c00f272b8d3adc1c3b35010fbf3'
   };
 </script>
 <script src="js/app.js"></script>
