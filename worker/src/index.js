@@ -339,7 +339,9 @@ async function verifySelfPwd(env, uid, pwd) {
       return { ok: false, status: 429, error: `密码连续错误 ${MAX_FAIL} 次，账号锁定 15 分钟`, remain: 0 };
     }
     const remain = MAX_FAIL - fails;
-    return { ok: false, status: 401, error: `密码不正确（还可尝试 ${remain} 次）`, remain };
+    /* 密码错用 403 而不是 401：401 在本系统里专指"没有有效会话"，
+     * 前端一旦收到 401 会直接跳回登录页，这里只是本次验证没过 */
+    return { ok: false, status: 403, error: `密码不正确（还可尝试 ${remain} 次）`, remain };
   }
 
   if (acc.fail_count || acc.lock_until) {
