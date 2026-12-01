@@ -13,6 +13,7 @@
   var TPL = [{ v: 'A', n: '新开模' }, { v: 'B', n: '外发开模' }, { v: 'C', n: '共用改制' }];
   var PROC_SUP_CAT = { Z1: ['cnc', 'other'], Z2: ['cnc', 'other'], Z3: ['cnc'], Z4: ['cnc'], Z5: ['wire'], Z6: ['wire'], Z7: ['other'] };
   var IDENT_KEY = 'wb_ident_v1';
+  var AUTH_KEY = 'wb_auth_v1';   // 登录成功后的密码摘要，用于免重复输入
 
   /* ================= 工具 ================= */
   function $(id) { return document.getElementById(id); }
@@ -27,6 +28,10 @@
   }
   function readIdent() { try { return localStorage.getItem(IDENT_KEY); } catch (e) { return null; } }
   function writeIdent(id) { try { localStorage.setItem(IDENT_KEY, id); } catch (e) {} }
+  function clearIdent() { try { localStorage.removeItem(IDENT_KEY); } catch (e) {} }
+  function readAuth() { try { return localStorage.getItem(AUTH_KEY); } catch (e) { return null; } }
+  function writeAuth(a) { try { localStorage.setItem(AUTH_KEY, a); } catch (e) {} }
+  function clearAuth() { try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
 
   /* ================= toast ================= */
   var toastTimer = null;
@@ -163,18 +168,48 @@
     $('whoSelectMenu').innerHTML = h;
     initAddrMap();
   }
+  /* 选择身份后必须输入该成员的进入密码，校验通过才进工作台 */
   function pickIdent(id) {
-    store.setUser(id);
-    writeIdent(id);
-    parseHash();
-    toast('已进入 · ' + (store.getUser().name || ''));
+    var m = null;
+    store.members().forEach(function (x) { if (x.id === id) m = x; });
+    var nm = (m && m.name) || '';
     closeWhoMenu();
-    var gate = $('gate');
-    gate.classList.add('gate-leave');
-    setTimeout(function () {
-      gate.classList.remove('gate-leave');
-      showApp();
-    }, 180);
+    var firstTime = !store.hasPwd(id);
+    var modal = openModal({
+      title: '进入工作台 · ' + nm,
+      body:
+        '<div class="field"><label>' + esc(nm) + ' 的进入密码</label>' +
+        '<input id="fPwd" type="password" autocomplete="current-password" placeholder="请输入密码" /></div>' +
+        (firstTime ? '<div class="tiny mut" style="margin-top:10px">首次登录的初始密码是 <b>' + esc(store.defaultPwd) + '</b>，进入后可在「我的」页修改。</div>' : ''),
+      okText: '进入',
+      onOk: function (md) {
+        var pwd = md.querySelector('#fPwd').value;
+        var r = store.verifyPwd(id, pwd);
+        if (!r.ok) { toast(r.msg || '密码不正确', 'err'); return false; }
+        writeIdent(id);
+        writeAuth(r.auth);
+        store.setUser(id);
+        parseHash();
+        toast('已进入 · ' + (store.getUser().name || ''));
+        var gate = $('gate');
+        gate.classList.add('gate-leave');
+        setTimeout(function () {
+          gate.classList.remove('gate-leave');
+          showApp();
+        }, 180);
+      }
+    });
+    var inp = modal.querySelector('#fPwd');
+    if (inp) {
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var okBtn = modal.querySelector('[data-ok]');
+          if (okBtn) okBtn.click();
+        }
+      });
+    }
   }
 
   /* ================= 公司地址地图（高德地图 JS API 2.0） ================= */
@@ -422,6 +457,7 @@
     if (canSee('editInfo')) h += '<button class="btn btn-line btn-sm" data-action="edit" data-no="' + esc(no) + '">编辑档案</button>';
     h += '<button class="btn btn-line btn-sm" data-action="rev" data-no="' + esc(no) + '">修模 R' + (d.rev || 0) + '</button>';
     if (canSee('intake')) h += '<button class="btn btn-line btn-sm" data-action="add-part" data-no="' + esc(no) + '">补录零件</button>';
+    if (canSee('delMold')) h += '<button class="btn btn-danger btn-sm" data-action="del-mold" data-no="' + esc(no) + '">删除模号</button>';
     h += '</div></div>';
 
     h += '<div class="meta" style="margin-bottom:16px">';
@@ -619,7 +655,10 @@
     h += '<div class="card" style="margin-bottom:16px"><div class="card-bd" style="display:flex;align-items:center;gap:16px">';
     h += '<div class="av" style="width:56px;height:56px;font-size:24px;background:' + (user.color || '#1B5FBE') + '">' + esc((user.name || '?').slice(0, 1)) + '</div>';
     h += '<div class="grow"><div style="font-size:18px;font-weight:800">' + esc(user.name) + '</div><div class="tiny mut">' + esc(user.groupName || user.role || '') + ' · ' + esc(mp.scope || '') + '</div></div>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">';
+    h += '<button class="btn btn-line btn-sm" data-action="change-pwd">改密码</button>';
     h += '<button class="btn btn-line btn-sm" data-action="who">切换身份</button>';
+    h += '</div>';
     h += '</div></div>';
 
     // 权限
@@ -863,15 +902,56 @@
     var groups = store.groupList();
     var body =
       '<div class="field"><label>姓名（2-8 字）</label><input id="fName" maxlength="8" /></div>' +
-      '<div class="field"><label>岗位组</label><select id="fGroup">' + groups.map(function (g) { return '<option value="' + g.code + '">' + g.name + '</option>'; }).join('') + '</select></div>';
+      '<div class="field"><label>岗位组</label><select id="fGroup">' + groups.map(function (g) { return '<option value="' + g.code + '">' + g.name + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>进入密码（4-32 位，该成员登录时使用）</label><input id="fPwd" type="text" placeholder="给该成员设置一个密码" /></div>';
     openModal({
       title: '添加成员', body: body, okText: '添加',
       onOk: function (modal) {
-        var r = store.addMember({ name: modal.querySelector('#fName').value, group: modal.querySelector('#fGroup').value });
+        var r = store.addMember({
+          name: modal.querySelector('#fName').value,
+          group: modal.querySelector('#fGroup').value,
+          pwd: modal.querySelector('#fPwd').value
+        });
         if (r && r.ok) { toast(r.msg); render(); }
         else { toast((r && r.msg) || '添加失败', 'err'); return false; }
       }
     });
+  }
+
+  /* 修改自己的登录密码 */
+  function openChangePwd() {
+    var user = store.getUser();
+    var body =
+      '<div class="field"><label>原密码</label><input id="fOldPwd" type="password" autocomplete="current-password" /></div>' +
+      '<div class="field"><label>新密码（4-32 位）</label><input id="fNewPwd" type="password" autocomplete="new-password" /></div>' +
+      '<div class="field"><label>确认新密码</label><input id="fNewPwd2" type="password" autocomplete="new-password" /></div>';
+    openModal({
+      title: '修改登录密码 · ' + user.name, body: body, okText: '保存',
+      onOk: function (modal) {
+        var o = modal.querySelector('#fOldPwd').value;
+        var n = modal.querySelector('#fNewPwd').value;
+        var n2 = modal.querySelector('#fNewPwd2').value;
+        if (n !== n2) { toast('两次输入的新密码不一致', 'err'); return false; }
+        var r = store.setPwd(user.id, o, n);
+        if (!r || !r.ok) { toast((r && r.msg) || '修改失败', 'err'); return false; }
+        writeAuth(r.auth); // 同步更新本地免登录凭据，避免下次被强制重登
+        toast('密码已更新');
+      }
+    });
+  }
+
+  /* 删除模号（主管 / 设计） */
+  function openDelMold(no) {
+    var m = store.getMold(no);
+    if (!m) return;
+    openSheet('删除模号 ' + no + '？ 该模号的工序、档案、供应分派与修模记录将一并清除，不可恢复。', [
+      { label: '确认删除', danger: true, onClick: function () {
+        var r = store.removeMold(no);
+        if (r && r.ok) { toast(r.msg); go('molds'); }
+        else { toast((r && r.msg) || '删除失败', 'err'); render(); }
+      } },
+      'CANCEL'
+    ]);
   }
   function openSetQuota() {
     var q = store.quota();
@@ -939,6 +1019,8 @@
     else if (act === 'edit') openEdit(no);
     else if (act === 'rev') openRev(no);
     else if (act === 'add-part') openAddPart(no);
+    else if (act === 'del-mold') openDelMold(no);
+    else if (act === 'change-pwd') openChangePwd();
     else if (act === 'add-member') openAddMember();
     else if (act === 'set-quota') openSetQuota();
     else if (act === 'rm-member') removeMember(id);
@@ -974,12 +1056,22 @@
   /* ================= 初始化 ================= */
   store.bootstrap();
   var saved = readIdent();
-  if (saved) store.setUser(saved);
+  var savedAuth = readAuth();
+  // 免登录：只有本地凭据与当前生效密码摘要一致才直接进工作台
+  var authed = !!(saved && savedAuth && store.checkAuth(saved, savedAuth));
+  if (!authed) { clearIdent(); clearAuth(); }
+  if (authed) store.setUser(saved);
   parseHash();
-  if (saved) showApp();
-  else showGate();
+  if (authed) showApp(); else showGate();
   store.hydrate().then(function () {
-    if (saved) store.setUser(saved); // 云端回填可能覆盖本地身份，用已选身份兜底
+    // 云端回填后密码可能已在别处改过，重新校验；不一致则要求重新登录
+    if (authed && !store.checkAuth(saved, savedAuth)) {
+      clearIdent(); clearAuth(); authed = false;
+      store.setUser('zhang');
+      showGate(); renderGate();
+      return;
+    }
+    if (authed) store.setUser(saved); // 云端回填可能覆盖本地身份，用已选身份兜底
     if (isGate()) renderGate(); else render();
   });
   window.addEventListener('hashchange', function () { if (!isGate()) { parseHash(); render(); } });

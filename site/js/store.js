@@ -551,6 +551,8 @@ function initState() {
     reqs: [],
     extra: [],                    // 自建成员（内置 7 人之外）
     quota: seed.QUOTA || 8,       // 协作名额上限，可在「协作成员」页改
+    pwds: {},                     // 成员密码摘要（id → sha256 摘要，不存明文）
+    moldDel: {},                  // 已删除模号（seed 基线无法物理删除，用标记隐藏）
     user: 'zhang'
   };
 }
@@ -837,10 +839,11 @@ function moldStat(mold) {
 function allMolds() {
   var s = state();
   var ov = s.moldOv || {};
+  var del = s.moldDel || {};
   var base = seed.MOLDS.map(function (m) {
     return ov[m.no] ? merge(merge({}, m), ov[m.no]) : m;
   });
-  return base.concat(s.molds || []);
+  return base.concat(s.molds || []).filter(function (m) { return !del[m.no]; });
 }
 
 function allStats() {
@@ -1308,6 +1311,45 @@ function updateMold(no, patch) {
   return { ok: true };
 }
 
+/* 删除模号：仅主管 / 设计人员（perm.CAPS.delMold）
+ * seed 基线模号来自代码常量，无法物理删除 → 写 moldDel 标记隐藏；
+ * 自建模号直接从 molds 移除。两种情况都清理关联数据（任务 / 档案 / 分派 / 补录零件 / 修模）。
+ */
+function removeMold(no) {
+  var no1 = deny('delMold');
+  if (no1) return no1;
+  no = String(no || '').trim().toUpperCase();
+  var cur = findByNo(no);
+  if (!cur) return { ok: false, msg: '模号不存在或已删除' };
+  var s = state();
+
+  var isSeed = false;
+  seed.MOLDS.forEach(function (x) { if (x.no === no) isSeed = true; });
+
+  if (isSeed) {
+    if (!s.moldDel) s.moldDel = {};
+    s.moldDel[no] = true;
+  } else {
+    s.molds = (s.molds || []).filter(function (x) { return x.no !== no; });
+  }
+
+  // 清理该模号的任务节点（key 形如 "SP26128|P:型腔:Z1"）
+  if (s.t) {
+    Object.keys(s.t).forEach(function (key) {
+      if (key.indexOf(no + '|') === 0) delete s.t[key];
+    });
+  }
+  if (s.docs) delete s.docs[no];
+  if (s.ag) delete s.ag[no];
+  if (s.parts) delete s.parts[no];
+  if (s.rev) delete s.rev[no];
+  if (s.moldOv) delete s.moldOv[no];
+
+  pushLog(s, '删除模号 ' + no + ' · ' + (cur.part || ''), no, '');
+  commit(s);
+  return { ok: true, msg: '已删除模号 ' + no };
+}
+
 function merge(a, b) {
   Object.keys(b).forEach(function (key) {
     a[key] = b[key];
@@ -1467,7 +1509,8 @@ function canDo(act) {
   var p = PERM[act];
   if (!p) return { ok: true };
   var uid = state().user;
-  if (p.ids.indexOf(uid) >= 0) return { ok: true };
+  // 先按 person_id 白名单，再按岗位组兜底：新建成员只注册岗位组即可继承权限
+  if (perm.allows(uid, act)) return { ok: true };
   return { ok: false, text: p.text, ids: p.ids, label: p.label };
 }
 
@@ -2180,6 +2223,9 @@ function addMember(o) {
   var g = o.group || 'fitter';
   if (!perm.GROUP_NAME[g] || g === 'guest') return { ok: false, msg: '岗位组无效' };
 
+  var pwd = String(o.pwd == null ? '' : o.pwd);
+  if (pwd.length < 4 || pwd.length > 32) return { ok: false, msg: '进入密码需 4-32 位' };
+
   var s = state();
   s.extra = s.extra || [];
   var id = 'u' + (Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
@@ -2187,6 +2233,8 @@ function addMember(o) {
     id: id, name: name, role: perm.groupName(g),
     color: o.color || '#4A6FA5', duty: o.duty || '', group: g
   });
+  s.pwds = s.pwds || {};
+  s.pwds[id] = hashPwd(pwd);
   perm.registerGroup(id, g);
   commit(s);
   return { ok: true, id: id, msg: '已添加 ' + name + '（' + perm.groupName(g) + '）' };
@@ -2207,6 +2255,104 @@ function removeMember(id) {
   s.extra = extra;
   commit(s);
   return { ok: true, msg: '已移除 ' + name };
+}
+
+/* ---------------- 密码 ----------------
+ * 每个成员一个进入密码。为了跨设备一致，摘要随 state 同步到云端；
+ * 只存 SHA-256 摘要、不存明文，所以看 state 也读不出原密码。
+ * 内置 7 人首次使用的初始密码是 DEFAULT_PWD，登录后可在「我的」自行修改。
+ */
+var DEFAULT_PWD = 'sb2026';
+
+/* 纯 JS SHA-256（同步、无依赖，避免 crypto.subtle 在非 HTTPS 环境不可用） */
+function sha256(ascii) {
+  function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+  var maxWord = Math.pow(2, 32), result = '', words = [], i, j;
+  var asciiBitLength = ascii.length * 8;
+  var hash = sha256.h = sha256.h || [];
+  var k = sha256.k = sha256.k || [];
+  var primeCounter = k.length;
+  var isComposite = {};
+  for (var candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (Math.pow(candidate, .5) * maxWord) | 0;
+      k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += '\x80';
+  while (ascii.length % 64 - 56) ascii += '\x00';
+  for (i = 0; i < ascii.length; i++) {
+    j = ascii.charCodeAt(i);
+    if (j >> 8) return '';
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (j = 0; j < words.length;) {
+    var w = words.slice(j, j += 16), oldHash = hash;
+    hash = hash.slice(0, 8);
+    for (i = 0; i < 64; i++) {
+      var w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
+      var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + k[i] +
+        (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+      var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash = [(temp1 + temp2) | 0].concat(hash);
+      hash[4] = (hash[4] + temp1) | 0;
+    }
+    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+  }
+  for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) {
+    var b = (hash[i] >> (j * 8)) & 255;
+    result += ((b < 16) ? 0 : '') + b.toString(16);
+  }
+  return result;
+}
+
+/* 加盐后取摘要，防止直接拿摘要查彩虹表 */
+function hashPwd(pwd) {
+  var s = 'sb-mold::' + String(pwd == null ? '' : pwd) + '::2026';
+  var ascii = typeof unescape === 'function' ? unescape(encodeURIComponent(s)) : s;
+  return sha256(ascii);
+}
+
+/* 某成员当前生效的摘要：已设密码用存值，未设用初始密码摘要 */
+function pwdEffective(id) {
+  var p = (state().pwds || {})[id];
+  return p || hashPwd(DEFAULT_PWD);
+}
+
+function hasPwd(id) {
+  return !!(state().pwds || {})[id];
+}
+
+/* 校验密码；成功返回 { ok:true, auth }，auth 给前端存 localStorage 做免重复登录 */
+function verifyPwd(id, pwd) {
+  if (!id) return { ok: false, msg: '未知成员' };
+  var h = hashPwd(pwd);
+  if (h === pwdEffective(id)) return { ok: true, auth: h };
+  return { ok: false, msg: '密码不正确' };
+}
+
+/* 启动时免登录校验：localStorage 里存的 auth 必须等于当前生效摘要。
+ * 密码一旦被改，摘要变化，旧 auth 自动失效，必须重新输入。 */
+function checkAuth(id, auth) {
+  if (!id || !auth) return false;
+  return auth === pwdEffective(id);
+}
+
+/* 修改密码：需验证原密码（首次设置内置成员密码时原密码即初始密码） */
+function setPwd(id, oldPwd, newPwd) {
+  id = id || state().user;
+  newPwd = String(newPwd == null ? '' : newPwd);
+  if (newPwd.length < 4 || newPwd.length > 32) return { ok: false, msg: '新密码需 4-32 位' };
+  var v = verifyPwd(id, oldPwd);
+  if (!v.ok) return { ok: false, msg: '原密码不正确' };
+  var s = state();
+  s.pwds = s.pwds || {};
+  s.pwds[id] = hashPwd(newPwd);
+  commit(s);
+  return { ok: true, msg: '密码已更新', auth: hashPwd(newPwd) };
 }
 
 function setUser(id) {
@@ -2417,6 +2563,7 @@ module.exports = {
   // 建号与档案
   createMold: createMold,
   updateMold: updateMold,
+  removeMold: removeMold,
   moldDoc: moldDoc,
   setDesign: setDesign,
   // 齐套装配
@@ -2450,6 +2597,12 @@ module.exports = {
   addMember: addMember,
   removeMember: removeMember,
   groupList: perm.groupList,
+  // 密码
+  verifyPwd: verifyPwd,
+  setPwd: setPwd,
+  checkAuth: checkAuth,
+  hasPwd: hasPwd,
+  defaultPwd: DEFAULT_PWD,
   hydrate: hydrate,
   cloudInfo: cloudInfo,
   bindMember: bindMember,

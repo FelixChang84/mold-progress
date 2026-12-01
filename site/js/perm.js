@@ -37,6 +37,10 @@ var CAPS = {
     ids: ['tang', 'zhang', 'he'], groups: ['manager', 'design'],
     text: '主管 / 设计人员', label: '新建模号', module: '建档'
   },
+  delMold: {
+    ids: ['tang', 'zhang', 'he'], groups: ['manager', 'design'],
+    text: '主管 / 设计人员', label: '删除模号', module: '建档'
+  },
   editInfo: {
     ids: ['zhangys', 'tang'], groups: ['clerk', 'manager'],
     text: '文员 / 主管', label: '档案信息登记', module: '档案'

@@ -358,6 +358,8 @@ button { font-family: inherit; }
 /* 身份选择下拉（核心操作，层级最高，始终在地图之上） */
 .gate-pick { position: relative; z-index: 3000; }
 .gate-pick-label { font-size: 12px; color: var(--mut); font-weight: 600; margin-bottom: 8px; text-align: center; }
+.gate-pick-tip { font-size: 11.5px; color: var(--mut2); text-align: center; margin-top: 10px; line-height: 1.6; }
+.gate-pick-tip b { color: var(--pri); font-weight: 700; }
 .who-select { position: relative; }
 .who-select-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 54px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; font-size: 15px; color: var(--txt); box-shadow: var(--shadow); transition: all .15s; text-align: left; }
 .who-select-btn:hover { border-color: var(--pri); }
@@ -436,7 +438,7 @@ button { font-family: inherit; }
     </div>
 
     <div class="gate-pick">
-      <div class="gate-pick-label">选择身份进入工作台</div>
+      <div class="gate-pick-label">选择身份并输入密码进入</div>
       <div class="who-select" id="whoSelect">
         <button type="button" class="who-select-btn" id="whoSelectBtn">
           <span class="who-select-placeholder">请选择你的身份</span>
@@ -444,6 +446,7 @@ button { font-family: inherit; }
         </button>
         <div class="who-select-menu" id="whoSelectMenu"></div>
       </div>
+      <div class="gate-pick-tip">进入需密码验证，防止他人误改数据 · 内置成员初始密码 <b>sb2026</b>，登录后可在「我的」修改</div>
     </div>
 
     <section class="gate-intro">
@@ -469,7 +472,7 @@ button { font-family: inherit; }
       <div class="intro-block">
         <div class="intro-label">使用步骤</div>
         <ol class="steps">
-          <li><div><b>选择身份进入工作台</b><p>首页下拉选择自己的岗位身份，系统自动跳转到对应工作台。</p></div></li>
+          <li><div><b>选择身份并输入密码</b><p>首页下拉选择自己的身份，输入该身份密码校验通过后进入工作台。</p></div></li>
           <li><div><b>主管新建模号</b><p>登记部件名称、产品编号（必填）、材料、穴数、类型、模胚与开工日期。</p></div></li>
           <li><div><b>设计推进图纸</b><p>确认开工 → 推进设计图纸 → 整套设计完成或外发。</p></div></li>
           <li><div><b>采购/文员定外发</b><p>确认报价与外发工序，登记模胚、热流道、零件的外发与回厂状态。</p></div></li>
@@ -481,7 +484,7 @@ button { font-family: inherit; }
         <div class="intro-label">前提条件</div>
         <ul class="preq">
           <li>需联网使用，数据云端协同、多设备自动同步。</li>
-          <li>各角色需选对身份，不同岗位可见与可操作的范围不同（权限隔离）。</li>
+          <li>各角色需选对身份并输入正确密码，不同岗位可见与可操作的范围不同（权限隔离）。</li>
           <li>新建模号时「部件名称」「产品编号」为必填项。</li>
         </ul>
       </div>
@@ -500,7 +503,7 @@ button { font-family: inherit; }
       <div class="addr-map" id="addrMap"></div>
     </div>
 
-    <div class="gate-foot">数据云端协同 · 免费部署 · 选择身份后自动进入工作台</div>
+    <div class="gate-foot">数据云端协同 · 免费部署 · 进入需身份密码验证</div>
   </div>
 </div>
 

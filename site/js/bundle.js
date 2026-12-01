@@ -8,9 +8,9 @@
     }
   };
 
-  // seed.js
+  // site/js/seed.js
   var require_seed = __commonJS({
-    "seed.js"(exports, module) {
+    "site/js/seed.js"(exports, module) {
       var PEOPLE = [
         { id: "tang", name: "\u5510\u660E\u59DA", role: "\u6A21\u5177\u4E3B\u7BA1", duty: "\u5EFA\u65B0\u6A21\u53F7 \xB7 \u786E\u8BA4\u5F00\u5DE5 \xB7 \u5BA1\u6279\u5916\u53D1 \xB7 \u653E\u8BD5\u6A21", color: "#1B5FBE", stage: "S1" },
         { id: "zhang", name: "\u5F20\u798F\u8F89", role: "\u8BBE\u8BA1\u7EC4\u957F", duty: "\u7ED3\u6784\u65B9\u6848 \xB7 \u5BA1\u56FE\u7B7E\u7F72 \xB7 \u70ED\u6D41\u9053\u70B9\u4F4D", color: "#6E56CF", stage: "S2" },
@@ -198,9 +198,9 @@
     }
   });
 
-  // util.js
+  // site/js/util.js
   var require_util = __commonJS({
-    "util.js"(exports, module) {
+    "site/js/util.js"(exports, module) {
       function pad(n) {
         return n < 10 ? "0" + n : "" + n;
       }
@@ -241,9 +241,9 @@
     }
   });
 
-  // perm.js
+  // site/js/perm.js
   var require_perm = __commonJS({
-    "perm.js"(exports, module) {
+    "site/js/perm.js"(exports, module) {
       var GROUP = {
         tang: "manager",
         zhang: "design",
@@ -268,6 +268,13 @@
           groups: ["manager", "design"],
           text: "\u4E3B\u7BA1 / \u8BBE\u8BA1\u4EBA\u5458",
           label: "\u65B0\u5EFA\u6A21\u53F7",
+          module: "\u5EFA\u6863"
+        },
+        delMold: {
+          ids: ["tang", "zhang", "he"],
+          groups: ["manager", "design"],
+          text: "\u4E3B\u7BA1 / \u8BBE\u8BA1\u4EBA\u5458",
+          label: "\u5220\u9664\u6A21\u53F7",
           module: "\u5EFA\u6863"
         },
         editInfo: {
@@ -408,9 +415,9 @@
     }
   });
 
-  // store.js
+  // site/js/store.js
   var require_store = __commonJS({
-    "store.js"(exports, module) {
+    "site/js/store.js"(exports, module) {
       var seed = require_seed();
       var u = require_util();
       var perm = require_perm();
@@ -904,6 +911,10 @@
           // 自建成员（内置 7 人之外）
           quota: seed.QUOTA || 8,
           // 协作名额上限，可在「协作成员」页改
+          pwds: {},
+          // 成员密码摘要（id → sha256 摘要，不存明文）
+          moldDel: {},
+          // 已删除模号（seed 基线无法物理删除，用标记隐藏）
           user: "zhang"
         };
       }
@@ -1157,10 +1168,13 @@
       function allMolds() {
         var s = state();
         var ov = s.moldOv || {};
+        var del = s.moldDel || {};
         var base = seed.MOLDS.map(function(m) {
           return ov[m.no] ? merge(merge({}, m), ov[m.no]) : m;
         });
-        return base.concat(s.molds || []);
+        return base.concat(s.molds || []).filter(function(m) {
+          return !del[m.no];
+        });
       }
       function allStats() {
         return allMolds().map(moldStat);
@@ -1573,6 +1587,39 @@
         commit(s);
         return { ok: true };
       }
+      function removeMold(no) {
+        var no1 = deny("delMold");
+        if (no1) return no1;
+        no = String(no || "").trim().toUpperCase();
+        var cur = findByNo(no);
+        if (!cur) return { ok: false, msg: "\u6A21\u53F7\u4E0D\u5B58\u5728\u6216\u5DF2\u5220\u9664" };
+        var s = state();
+        var isSeed = false;
+        seed.MOLDS.forEach(function(x) {
+          if (x.no === no) isSeed = true;
+        });
+        if (isSeed) {
+          if (!s.moldDel) s.moldDel = {};
+          s.moldDel[no] = true;
+        } else {
+          s.molds = (s.molds || []).filter(function(x) {
+            return x.no !== no;
+          });
+        }
+        if (s.t) {
+          Object.keys(s.t).forEach(function(key) {
+            if (key.indexOf(no + "|") === 0) delete s.t[key];
+          });
+        }
+        if (s.docs) delete s.docs[no];
+        if (s.ag) delete s.ag[no];
+        if (s.parts) delete s.parts[no];
+        if (s.rev) delete s.rev[no];
+        if (s.moldOv) delete s.moldOv[no];
+        pushLog(s, "\u5220\u9664\u6A21\u53F7 " + no + " \xB7 " + (cur.part || ""), no, "");
+        commit(s);
+        return { ok: true, msg: "\u5DF2\u5220\u9664\u6A21\u53F7 " + no };
+      }
       function merge(a, b) {
         Object.keys(b).forEach(function(key) {
           a[key] = b[key];
@@ -1711,7 +1758,7 @@
         var p = PERM[act];
         if (!p) return { ok: true };
         var uid = state().user;
-        if (p.ids.indexOf(uid) >= 0) return { ok: true };
+        if (perm.allows(uid, act)) return { ok: true };
         return { ok: false, text: p.text, ids: p.ids, label: p.label };
       }
       function myPerm() {
@@ -2380,6 +2427,8 @@
         if (dup.length) return { ok: false, msg: "\u5DF2\u6709\u540C\u540D\u6210\u5458\uFF1A" + name };
         var g = o.group || "fitter";
         if (!perm.GROUP_NAME[g] || g === "guest") return { ok: false, msg: "\u5C97\u4F4D\u7EC4\u65E0\u6548" };
+        var pwd = String(o.pwd == null ? "" : o.pwd);
+        if (pwd.length < 4 || pwd.length > 32) return { ok: false, msg: "\u8FDB\u5165\u5BC6\u7801\u9700 4-32 \u4F4D" };
         var s = state();
         s.extra = s.extra || [];
         var id = "u" + (Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
@@ -2391,6 +2440,8 @@
           duty: o.duty || "",
           group: g
         });
+        s.pwds = s.pwds || {};
+        s.pwds[id] = hashPwd(pwd);
         perm.registerGroup(id, g);
         commit(s);
         return { ok: true, id, msg: "\u5DF2\u6DFB\u52A0 " + name + "\uFF08" + perm.groupName(g) + "\uFF09" };
@@ -2409,6 +2460,85 @@
         s.extra = extra;
         commit(s);
         return { ok: true, msg: "\u5DF2\u79FB\u9664 " + name };
+      }
+      var DEFAULT_PWD = "sb2026";
+      function sha256(ascii) {
+        function rr(v, a2) {
+          return v >>> a2 | v << 32 - a2;
+        }
+        var maxWord = Math.pow(2, 32), result = "", words = [], i, j;
+        var asciiBitLength = ascii.length * 8;
+        var hash = sha256.h = sha256.h || [];
+        var k2 = sha256.k = sha256.k || [];
+        var primeCounter = k2.length;
+        var isComposite = {};
+        for (var candidate = 2; primeCounter < 64; candidate++) {
+          if (!isComposite[candidate]) {
+            for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+            hash[primeCounter] = Math.pow(candidate, 0.5) * maxWord | 0;
+            k2[primeCounter++] = Math.pow(candidate, 1 / 3) * maxWord | 0;
+          }
+        }
+        ascii += "\x80";
+        while (ascii.length % 64 - 56) ascii += "\0";
+        for (i = 0; i < ascii.length; i++) {
+          j = ascii.charCodeAt(i);
+          if (j >> 8) return "";
+          words[i >> 2] |= j << (3 - i) % 4 * 8;
+        }
+        words[words.length] = asciiBitLength / maxWord | 0;
+        words[words.length] = asciiBitLength;
+        for (j = 0; j < words.length; ) {
+          var w = words.slice(j, j += 16), oldHash = hash;
+          hash = hash.slice(0, 8);
+          for (i = 0; i < 64; i++) {
+            var w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
+            var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + (e & hash[5] ^ ~e & hash[6]) + k2[i] + (w[i] = i < 16 ? w[i] : w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ w15 >>> 3) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ w2 >>> 10) | 0);
+            var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + (a & hash[1] ^ a & hash[2] ^ hash[1] & hash[2]);
+            hash = [temp1 + temp2 | 0].concat(hash);
+            hash[4] = hash[4] + temp1 | 0;
+          }
+          for (i = 0; i < 8; i++) hash[i] = hash[i] + oldHash[i] | 0;
+        }
+        for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) {
+          var b = hash[i] >> j * 8 & 255;
+          result += (b < 16 ? 0 : "") + b.toString(16);
+        }
+        return result;
+      }
+      function hashPwd(pwd) {
+        var s = "sb-mold::" + String(pwd == null ? "" : pwd) + "::2026";
+        var ascii = typeof unescape === "function" ? unescape(encodeURIComponent(s)) : s;
+        return sha256(ascii);
+      }
+      function pwdEffective(id) {
+        var p = (state().pwds || {})[id];
+        return p || hashPwd(DEFAULT_PWD);
+      }
+      function hasPwd(id) {
+        return !!(state().pwds || {})[id];
+      }
+      function verifyPwd(id, pwd) {
+        if (!id) return { ok: false, msg: "\u672A\u77E5\u6210\u5458" };
+        var h = hashPwd(pwd);
+        if (h === pwdEffective(id)) return { ok: true, auth: h };
+        return { ok: false, msg: "\u5BC6\u7801\u4E0D\u6B63\u786E" };
+      }
+      function checkAuth(id, auth) {
+        if (!id || !auth) return false;
+        return auth === pwdEffective(id);
+      }
+      function setPwd(id, oldPwd, newPwd) {
+        id = id || state().user;
+        newPwd = String(newPwd == null ? "" : newPwd);
+        if (newPwd.length < 4 || newPwd.length > 32) return { ok: false, msg: "\u65B0\u5BC6\u7801\u9700 4-32 \u4F4D" };
+        var v = verifyPwd(id, oldPwd);
+        if (!v.ok) return { ok: false, msg: "\u539F\u5BC6\u7801\u4E0D\u6B63\u786E" };
+        var s = state();
+        s.pwds = s.pwds || {};
+        s.pwds[id] = hashPwd(newPwd);
+        commit(s);
+        return { ok: true, msg: "\u5BC6\u7801\u5DF2\u66F4\u65B0", auth: hashPwd(newPwd) };
       }
       function setUser(id) {
         var s = state();
@@ -2603,6 +2733,7 @@
         // 建号与档案
         createMold,
         updateMold,
+        removeMold,
         moldDoc,
         setDesign,
         // 齐套装配
@@ -2636,6 +2767,12 @@
         addMember,
         removeMember,
         groupList: perm.groupList,
+        // 密码
+        verifyPwd,
+        setPwd,
+        checkAuth,
+        hasPwd,
+        defaultPwd: DEFAULT_PWD,
         hydrate,
         cloudInfo,
         bindMember,
@@ -2657,7 +2794,7 @@
     }
   });
 
-  // entry.js
+  // site/js/entry.js
   (function() {
     if (typeof window === "undefined") return;
     if (!window.wx) window.wx = {};
