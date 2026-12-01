@@ -429,85 +429,69 @@
       var NEXT = { todo: "doing", doing: "done", done: "blk", blk: "todo" };
       var PERM = perm.CAPS;
       var cache = null;
-      var API_BASE = typeof window !== "undefined" && window.WB_API_BASE || "https://mold-progress-api.felix-chang84.workers.dev";
+      var API_BASE = typeof window !== "undefined" && window.WB_API_BASE || "";
       var baseline = { row_ver: 0, has: false };
-      var TOK_KEY = "wb_tok_v1";
-      var UID_KEY = "wb_uid_v1";
+      var CSRF_RE = /(?:^|;\s*)(?:__Host-)?wb_csrf=([^;]*)/;
+      var csrfTok = "";
       var unauthHandler = null;
       var authUser = null;
-      function readTok() {
+      function readCsrfCookie() {
         try {
-          return localStorage.getItem(TOK_KEY) || "";
+          var m = CSRF_RE.exec(document.cookie || "");
+          return m ? decodeURIComponent(m[1]) : "";
         } catch (e) {
           return "";
         }
       }
-      function writeTok(t) {
-        try {
-          localStorage.setItem(TOK_KEY, t || "");
-        } catch (e) {
-        }
+      function setCsrf(v) {
+        csrfTok = v || "";
       }
-      function clearTok() {
-        try {
-          localStorage.removeItem(TOK_KEY);
-          localStorage.removeItem(UID_KEY);
-        } catch (e) {
-        }
-      }
-      function readUid() {
-        try {
-          return localStorage.getItem(UID_KEY) || "";
-        } catch (e) {
-          return "";
-        }
-      }
-      function writeUid(u2) {
-        try {
-          localStorage.setItem(UID_KEY, u2 || "");
-        } catch (e) {
-        }
+      function getCsrf() {
+        return csrfTok || readCsrfCookie();
       }
       function onUnauth(fn) {
         unauthHandler = fn;
       }
       function api(method, path, body, opts) {
         opts = opts || {};
-        var opt = { method, headers: {} };
-        var t = opts.noAuth ? "" : readTok();
-        if (t) opt.headers["Authorization"] = "Bearer " + t;
+        var opt = {
+          method,
+          // 同源默认就带 cookie；显式 include 是为了本地跨端口的联调也能带上
+          credentials: "include",
+          headers: {}
+        };
+        if (method !== "GET" && method !== "HEAD") {
+          var t = getCsrf();
+          if (t) opt.headers["X-CSRF-Token"] = t;
+        }
         if (body !== void 0) {
           opt.headers["Content-Type"] = "application/json";
           opt.body = JSON.stringify(body);
         }
         return fetch(API_BASE + path, opt).then(function(r) {
-          if (r.status === 401) {
-            if (!opts.noAuth) {
-              clearTok();
-              if (unauthHandler) {
+          return r.json().catch(function() {
+            return {};
+          }).then(function(j) {
+            if (r.status === 401 && !opts.noAuth) {
+              if (!opts.silent && unauthHandler) {
                 try {
                   unauthHandler();
                 } catch (e) {
                 }
               }
-            }
-            return r.json().catch(function() {
-              return {};
-            }).then(function(j) {
               var err = new Error(j && j.error || "\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
-              err.unauth = !opts.noAuth;
+              err.unauth = true;
               err.data = j;
               throw err;
-            });
-          }
-          return r.json();
+            }
+            return j;
+          });
         });
       }
       function login(uid, pwd) {
         return api("POST", "/api/login", { uid, pwd }, { noAuth: true }).then(function(r) {
-          if (r && r.ok && r.token) {
-            writeTok(r.token);
-            writeUid(r.uid);
+          if (r && r.ok) {
+            setCsrf(r.csrf);
             setAuthUser(r.uid, r.name, r.grp);
             return { ok: true, uid: r.uid, name: r.name, grp: r.grp, exp: r.exp };
           }
@@ -529,14 +513,21 @@
         return authUser;
       }
       function logout() {
-        clearTok();
-        authUser = null;
-        return Promise.resolve({ ok: true });
+        return api("POST", "/api/logout").then(function() {
+          authUser = null;
+          csrfTok = "";
+          return { ok: true };
+        }).catch(function() {
+          authUser = null;
+          csrfTok = "";
+          return { ok: true };
+        });
       }
-      function whoami() {
-        if (!readTok()) return Promise.resolve(null);
-        return api("GET", "/api/whoami").then(function(r) {
+      function whoami(opts) {
+        opts = opts || {};
+        return api("GET", "/api/whoami", void 0, { silent: !!opts.silent }).then(function(r) {
           if (r && r.ok) {
+            setCsrf(r.csrf);
             setAuthUser(r.uid, r.name, r.grp);
             return r;
           }
@@ -546,7 +537,7 @@
         });
       }
       function roster() {
-        return fetch(API_BASE + "/api/roster").then(function(r) {
+        return fetch(API_BASE + "/api/roster", { credentials: "include" }).then(function(r) {
           return r.json();
         }).then(function(r) {
           return r && r.ok && r.members ? r.members : [];
@@ -2877,7 +2868,7 @@
         addMember,
         removeMember,
         groupList: perm.groupList,
-        // 鉴权（服务端 token）
+        // 鉴权（HttpOnly Cookie 会话 + CSRF）
         login,
         logout,
         whoami,
@@ -2886,8 +2877,7 @@
         createAccount,
         resetPwd,
         onUnauth,
-        readUid,
-        clearTok,
+        getCsrf,
         setAuthUser,
         getAuthUser,
         // 已废弃的本地密码接口（恒返回拒绝，仅为兼容残留调用）

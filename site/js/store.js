@@ -33,60 +33,74 @@ var cache = null;
  * 提交带 row_ver，冲突时以云端为准回填本地。
  */
 
-/* 默认打线上 Worker；本地联调时页面可以在加载前设 window.WB_API_BASE 指向 wrangler dev */
-var API_BASE = (typeof window !== 'undefined' && window.WB_API_BASE) || 'https://mold-progress-api.felix-chang84.workers.dev';
+/* 接口走同源相对路径 /api/*，由 Cloudflare Pages Functions 反代到 Worker。
+ * 同源是这套 Cookie 鉴权成立的前提 —— 跨站要带 cookie 就得 SameSite=None，
+ * 而 Safari / Firefox / 微信内置浏览器都会直接丢弃第三方 cookie。
+ * 本地联调时可以在页面脚本之前设 window.WB_API_BASE 指向 wrangler dev。 */
+var API_BASE = (typeof window !== 'undefined' && window.WB_API_BASE) || '';
 var baseline = { row_ver: 0, has: false };
 
-/* ---------------- 登录凭证（服务端签发的 HMAC token） ----------------
- * 密码只在服务端校验，前端拿不到也存不了密码或密码摘要。
- * token 存 localStorage，形如 v1.<payload>.<sig>，7 天有效；
- * 每次请求放 Authorization 头，服务端验签通过才放行业务数据。
+/* ---------------- 登录凭证（HttpOnly Cookie 会话 + CSRF） ----------------
+ * 会话凭据只存在于 HttpOnly cookie 里：JS 读不到、localStorage 里没有，
+ * 即使页面被注入脚本也偷不走凭证。
+ *
+ * 前端唯一保管的是 CSRF token —— 服务端随会话下发、写进一个 JS 可读的 cookie，
+ * 写请求时回填到 X-CSRF-Token 头。跨站攻击者能让浏览器自动带上 cookie，
+ * 但他读不到这个值（跨源读不到 document.cookie），于是写请求会被服务端拒掉。
  */
-var TOK_KEY = 'wb_tok_v1';
-var UID_KEY = 'wb_uid_v1';
+var CSRF_RE = /(?:^|;\s*)(?:__Host-)?wb_csrf=([^;]*)/;
+var csrfTok = '';
 var unauthHandler = null;   // 401 时的统一回调，由页面注册
-var authUser = null;        // 当前 token 对应的账号 { uid, name, grp }，以服务端为准
+var authUser = null;        // 当前会话对应的账号 { uid, name, grp }，以服务端为准
 
-function readTok() { try { return localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; } }
-function writeTok(t) { try { localStorage.setItem(TOK_KEY, t || ''); } catch (e) {} }
-function clearTok() { try { localStorage.removeItem(TOK_KEY); localStorage.removeItem(UID_KEY); } catch (e) {} }
-function readUid() { try { return localStorage.getItem(UID_KEY) || ''; } catch (e) { return ''; } }
-function writeUid(u) { try { localStorage.setItem(UID_KEY, u || ''); } catch (e) {} }
+function readCsrfCookie() {
+  try {
+    var m = CSRF_RE.exec(document.cookie || '');
+    return m ? decodeURIComponent(m[1]) : '';
+  } catch (e) { return ''; }
+}
+
+function setCsrf(v) { csrfTok = v || ''; }
+function getCsrf() { return csrfTok || readCsrfCookie(); }
 function onUnauth(fn) { unauthHandler = fn; }
 
 function api(method, path, body, opts) {
   opts = opts || {};
-  var opt = { method: method, headers: {} };
-  var t = opts.noAuth ? '' : readTok();
-  if (t) opt.headers['Authorization'] = 'Bearer ' + t;
+  var opt = {
+    method: method,
+    // 同源默认就带 cookie；显式 include 是为了本地跨端口的联调也能带上
+    credentials: 'include',
+    headers: {}
+  };
+  if (method !== 'GET' && method !== 'HEAD') {
+    var t = getCsrf();
+    if (t) opt.headers['X-CSRF-Token'] = t;
+  }
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
     opt.body = JSON.stringify(body);
   }
   return fetch(API_BASE + path, opt).then(function (r) {
-    if (r.status === 401) {
-      // 登录接口自身的 401 是"密码不对"，不能当成掉线处理
-      if (!opts.noAuth) {
-        clearTok();
-        if (unauthHandler) { try { unauthHandler(); } catch (e) {} }
-      }
-      return r.json().catch(function () { return {}; }).then(function (j) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (r.status === 401 && !opts.noAuth) {
+        // 会话过期 / 账号被停用 / 密码在别处被改
+        if (!opts.silent && unauthHandler) { try { unauthHandler(); } catch (e) {} }
         var err = new Error((j && j.error) || '登录已过期，请重新登录');
-        err.unauth = !opts.noAuth;
+        err.unauth = true;
         err.data = j;
         throw err;
-      });
-    }
-    return r.json();
+      }
+      return j;
+    });
   });
 }
 
-/* 登录：服务端校验密码并签发 token；失败返回 { ok:false, error } */
+/* 登录：服务端校验密码并建立会话（cookie 由响应头下发，前端拿不到也不存）
+ * 失败返回 { ok:false, error } */
 function login(uid, pwd) {
   return api('POST', '/api/login', { uid: uid, pwd: pwd }, { noAuth: true }).then(function (r) {
-    if (r && r.ok && r.token) {
-      writeTok(r.token);
-      writeUid(r.uid);
+    if (r && r.ok) {
+      setCsrf(r.csrf);
       setAuthUser(r.uid, r.name, r.grp);
       return { ok: true, uid: r.uid, name: r.name, grp: r.grp, exp: r.exp };
     }
@@ -96,7 +110,7 @@ function login(uid, pwd) {
   });
 }
 
-/* 当前登录身份以服务端账号为准：姓名与岗位组都来自 token 校验结果，
+/* 当前登录身份以服务端会话为准：姓名与岗位组都来自服务端会话表，
  * 前端本地档案只负责展示细节（颜色、职责），改不了权限。 */
 function setAuthUser(uid, name, grp) {
   authUser = uid ? { uid: uid, name: name || uid, grp: grp || 'guest' } : null;
@@ -111,22 +125,37 @@ function setAuthUser(uid, name, grp) {
 
 function getAuthUser() { return authUser; }
 
-function logout() { clearTok(); authUser = null; return Promise.resolve({ ok: true }); }
+/* 退出登录：让服务端吊销会话、清 cookie，不只是前端假装退出 */
+function logout() {
+  return api('POST', '/api/logout').then(function () {
+    authUser = null; csrfTok = '';
+    return { ok: true };
+  }).catch(function () {
+    authUser = null; csrfTok = '';
+    return { ok: true };
+  });
+}
 
-/* 校验当前 token 是否仍然有效，并拿回最新姓名/岗位 */
-function whoami() {
-  if (!readTok()) return Promise.resolve(null);
-  return api('GET', '/api/whoami').then(function (r) {
-    if (r && r.ok) { setAuthUser(r.uid, r.name, r.grp); return r; }
+/* 校验当前会话是否仍有效，并拿回最新姓名/岗位与 CSRF
+ * silent=true 用于页面启动时静默探测，没登录时不弹"登录已过期" */
+function whoami(opts) {
+  opts = opts || {};
+  return api('GET', '/api/whoami', undefined, { silent: !!opts.silent }).then(function (r) {
+    if (r && r.ok) {
+      setCsrf(r.csrf);
+      setAuthUser(r.uid, r.name, r.grp);
+      return r;
+    }
     return null;
   }).catch(function () { return null; });
 }
 
 /* 首页身份下拉的名单：公开端点，只有 id / 姓名 / 岗位，无任何业务数据 */
 function roster() {
-  return fetch(API_BASE + '/api/roster').then(function (r) { return r.json(); }).then(function (r) {
-    return (r && r.ok && r.members) ? r.members : [];
-  }).catch(function () { return []; });
+  return fetch(API_BASE + '/api/roster', { credentials: 'include' })
+    .then(function (r) { return r.json(); }).then(function (r) {
+      return (r && r.ok && r.members) ? r.members : [];
+    }).catch(function () { return []; });
 }
 
 /* 改自己的密码 */
@@ -2678,7 +2707,7 @@ module.exports = {
   addMember: addMember,
   removeMember: removeMember,
   groupList: perm.groupList,
-  // 鉴权（服务端 token）
+  // 鉴权（HttpOnly Cookie 会话 + CSRF）
   login: login,
   logout: logout,
   whoami: whoami,
@@ -2687,8 +2716,7 @@ module.exports = {
   createAccount: createAccount,
   resetPwd: resetPwd,
   onUnauth: onUnauth,
-  readUid: readUid,
-  clearTok: clearTok,
+  getCsrf: getCsrf,
   setAuthUser: setAuthUser,
   getAuthUser: getAuthUser,
   // 已废弃的本地密码接口（恒返回拒绝，仅为兼容残留调用）

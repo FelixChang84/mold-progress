@@ -34,8 +34,9 @@
   function readIdent() { try { return localStorage.getItem(IDENT_KEY); } catch (e) { return null; } }
   function writeIdent(id) { try { localStorage.setItem(IDENT_KEY, id); } catch (e) {} }
   function clearIdent() { try { localStorage.removeItem(IDENT_KEY); } catch (e) {} }
-  /* 登录态只由服务端 token 决定，本地不再保存任何密码摘要 */
-  function clearAuth() { store.clearTok(); clearIdent(); }
+  /* 登录态由服务端会话 cookie 决定；本地只记"上次选的身份"用于预选下拉，
+   * 不含任何凭证，清掉它不影响登录状态 */
+  function clearAuth() { clearIdent(); }
 
   /* ================= toast ================= */
   var toastTimer = null;
@@ -1148,7 +1149,9 @@
   var saved = readIdent();
   parseHash();
 
-  /* token 被服务端判为失效（过期 / 账号停用 / 改密）时统一回首页重登 */
+  /* 会话被服务端判为失效（过期 / 账号停用 / 改密 / 登出）时统一回首页重登。
+   * 注意：会话本身在 HttpOnly cookie 里，前端读不到它的存在与否，
+   * 只能通过 /api/whoami 问服务端。 */
   store.onUnauth(function () {
     clearAuth();
     if (!isGate()) {
@@ -1157,21 +1160,21 @@
     }
   });
 
-  // 先渲染首页；若本地有 token 则隐藏首页等 whoami 结果，避免"闪一下首页又跳走"
+  // 先渲染首页；本地有"上次登录过的身份"时先隐藏首页，等 whoami 判定后再决定，
+  // 避免每次刷新都闪一下首页又跳进工作台
   showGate();
-  var hasTok = !!store.readUid();
-  if (hasTok) $('gate').style.opacity = '0';
+  if (saved) $('gate').style.opacity = '0';
 
   // 身份下拉名单走公开端点，新设备 / 清缓存后也能选身份
   store.roster().then(function (list) {
     if (list && list.length) { ROSTER = list; renderGate(); }
   });
 
-  // 有 token 且服务端认可 → 直接进工作台，免重复输密码
-  store.whoami().then(function (w) {
+  // 问服务端"我是谁"：cookie 有效就直接进工作台，免重复输密码
+  store.whoami({ silent: true }).then(function (w) {
     $('gate').style.opacity = '';
-    if (!w || !saved) { clearAuth(); showGate(); return; }
-    writeIdent(w.uid);          // 以 token 的账号为准，不信本地残留
+    if (!w) { clearAuth(); showGate(); return; }
+    writeIdent(w.uid);          // 以服务端会话的账号为准，不信本地残留
     store.setUser(w.uid);
     showApp();
     store.hydrate().then(function () {
