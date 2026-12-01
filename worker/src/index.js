@@ -69,6 +69,13 @@ const SUP_GROUPS = ['manager', 'design', 'buyer'];
 const SUP_GROUP_TEXT = '主管 / 设计 / 采购';
 const SUP_NAME_MAX = 40;
 
+/* 删除模号的权限沿用"主管 / 设计"，但角色只是第一道门：
+ * 真正的删除必须由 /api/mold/del 完成（那里再验一次本人登录密码），
+ * 任何人都不能靠一份改过的整包数据把模号"提交"没了。 */
+const MOLD_GROUPS = ['manager', 'design'];
+const MOLD_GROUP_TEXT = '主管 / 设计人员';
+const PART_NAME_MAX = 10;
+
 const GIT_TIMEOUT = 4000;                   // 单次 GitHub 请求超时
 const GIT_TRY = 2;                          // 同步失败后再补一次的次数
 
@@ -342,13 +349,15 @@ async function gcSessions(env, uid) {
 
 /* ---------------- 业务权限守卫 ---------------- */
 
-/* 写请求的角色守卫：token 只证明"你是谁"，这里再判"你能不能动这个"。
+/* 写请求的角色守卫：会话只证明"你是谁"，这里再判"你能不能动这个"。
  *
- *   - 新增 / 删除模号：仅主管、设计人员
- *     （删除是靠 moldDel 打标记或从 molds 里移除，两种都要拦）
- *   - 供应商名录（sups）：必须带服务端签发的 supStamp 才放行
- *     名录的增改删只能通过 /api/supplier/op（那里验了本人密码），
- *     直接 POST /api/commit 塞一份改过的 sups 会被这里挡回去。
+ *   - 新增模号：仅主管、设计人员
+ *   - 删除模号：仅主管、设计人员，且必须带 /api/mold/del 签发的 moldStamp
+ *     （删除是靠 moldDel 打标记或从 molds 里移除，两种都算删除）
+ *   - 零件清单（moldParts）：必须带 /api/part/op 签发的 moldStamp
+ *   - 供应商名录（sups）：必须带 /api/supplier/op 签发的 supStamp
+ * 这样一来，即使有人跳过界面直接 POST /api/commit 改整包数据，
+ * 也过不了"本人登录密码"这一关 —— 密码只有在服务端校验通过后才会签发签名。
  */
 async function guardCommit(env, who, prev, next) {
   const p = prev || {};
@@ -364,9 +373,29 @@ async function guardCommit(env, who, prev, next) {
   const nextDel = n.moldDel || {};
   const newlyDeleted = Object.keys(nextDel).filter(k => nextDel[k] && !prevDel[k]);
 
-  if (added.length || removed.length || newlyDeleted.length) {
+  if (added.length) {
     if (!isManager(who.grp)) {
-      return '当前岗位无权新增或删除模号（仅主管 / 设计人员）';
+      return '当前岗位无权新建模号（仅主管 / 设计人员）';
+    }
+  }
+
+  /* 删除：角色 + 本人密码签名，两道都要。签名由 /api/mold/del 通过密码校验后签发，
+   * 客户端伪造不出来，所以"点一下确认就删掉"这条老路被彻底堵死。 */
+  if (removed.length || newlyDeleted.length) {
+    if (!isMoldManager(who.grp)) {
+      return '当前岗位无权删除模号（仅主管 / 设计人员）';
+    }
+    const stamped = await verifyMoldStamp(env, who, n.moldStamp, n);
+    if (!stamped) return '删除模号需输入你本人的登录密码验证，请刷新页面后重试';
+  }
+
+  /* 零件清单：改名 / 删除要验密码，新增也走同一端点，所以任何改动都必须带签名。
+   * 新建模号自带的清单不算"改动"，否则新建模号就提交不上去了。
+   * 首次从"按穴数推导"升级成"可维护清单"时云端还没有这份数据，放行一次。 */
+  if (partsTouched(p.moldParts, n.moldParts, added)) {
+    const stamped = await verifyMoldStamp(env, who, n.moldStamp, n);
+    if (!stamped && Object.keys(p.moldParts || {}).length) {
+      return '零件的新建 / 改名 / 删除需先通过密码验证，请刷新页面后重试';
     }
   }
 
@@ -380,6 +409,19 @@ async function guardCommit(env, who, prev, next) {
     }
   }
   return null;
+}
+
+/* 两端都存在的模号，零件清单是否被改过（新建的模号跳过） */
+function partsTouched(prev, next, addedNos) {
+  const a = prev || {};
+  const b = next || {};
+  const skip = new Set(addedNos || []);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const no of keys) {
+    if (skip.has(no)) continue;
+    if (JSON.stringify(a[no] || null) !== JSON.stringify(b[no] || null)) return true;
+  }
+  return false;
 }
 
 /* ---------------- 供应商名录：编辑 / 删除 ---------------- */
@@ -465,6 +507,49 @@ async function verifySupStamp(env, who, stamp, sups) {
   const want = await supMac(env, who.uid, stamp.n, sups);
   return safeEqual(want, String(stamp.sig));
 }
+
+/* 模号删除 / 零件清单签名：覆盖「已删模号 + 现存模号 + 每套模的零件清单」。
+ * 先规范化再算 HMAC（数组排序、只取语义字段），这样同一份内容不管键序怎么排
+ * 都得到同一个签名，客户端携带时不会因为序列化差异而失效。 */
+function canonMoldDel(del, molds) {
+  const d = del && typeof del === 'object' ? del : {};
+  const dels = Object.keys(d).filter(k => d[k]).sort().join(',');
+  const nos = (molds || []).map(x => (x && x.no) || '').filter(Boolean).sort().join(',');
+  return dels + '#' + nos;
+}
+
+function canonParts(map) {
+  const m = map && typeof map === 'object' ? map : {};
+  return Object.keys(m).sort().map(no => {
+    const list = Array.isArray(m[no]) ? m[no] : [];
+    return no + ':' + list.map(p => [
+      (p && p.name) || '', (p && p.mode) || '', p && p.keyPart ? 1 : 0
+    ].join('~')).join(',');
+  }).join('|');
+}
+
+async function moldMac(env, uid, nonce, data) {
+  const key = env.SUP_SECRET || 'mold-progress-sup-v1-fallback';
+  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const msg = uid + '|' + nonce + '|' +
+    canonMoldDel(data && data.moldDel, data && data.molds) + '|' +
+    canonParts(data && data.moldParts);
+  return b64u(await crypto.subtle.sign('HMAC', k, enc.encode(msg)));
+}
+
+async function makeMoldStamp(env, uid, data) {
+  const nonce = randB64u(9);
+  return { n: nonce, sig: await moldMac(env, uid, nonce, data) };
+}
+
+async function verifyMoldStamp(env, who, stamp, data) {
+  if (!stamp || !stamp.n || !stamp.sig) return false;
+  if (!who || !who.uid) return false;
+  const want = await moldMac(env, who.uid, stamp.n, data);
+  return safeEqual(want, String(stamp.sig));
+}
+
+function isMoldManager(grp) { return MOLD_GROUPS.indexOf(grp) >= 0; }
 
 const SUP_TEXT_LIMIT = { name: SUP_NAME_MAX, short: 8, cat: 20, catName: 20, contact: 20, phone: 30, addr: 80 };
 
@@ -617,6 +702,225 @@ async function supOp(env, who, body) {
   return {
     ok: true, row_ver: r.row_ver, sups: data.sups, logs: data.logs, sync,
     msg: (op === 'del' ? '已删除 ' : op === 'add' ? '已添加 ' : '已保存 ') + target
+  };
+}
+
+/* ---------------- 删除模号：角色 + 本人登录密码 ----------------
+ *
+ * 判定顺序（任何一步不过就直接返回，不写库）：
+ *   1. 会话有效？        否 → 401（路由层已挡）
+ *   2. 操作人非空？      否 → 401 未识别到操作人
+ *   3. 角色在名单内？    否 → 403 无删除权限（仅主管 / 设计）
+ *   4. 模号存在？        否 → 404 不存在或已删除
+ *   5. 数据版本一致？    否 → 409 已被他人更新（先对齐版本，不白扣密码次数）
+ *   6. 密码非空？        否 → 400 请输入你本人的登录密码
+ *   7. 账号锁定？        否 → 429 锁定中
+ *   8. 密码正确？        否 → 403 密码不正确（还可尝试 N 次）／429 连错 5 次锁定
+ * 全过才删：打删除标记或从 molds 移除 → 清理关联数据 → 写流水 → 签发 moldStamp
+ */
+async function moldDel(env, who, body) {
+  if (!who || !who.uid) return fail('未识别到操作人，请返回首页重新选择身份并登录', 401);
+  if (!isMoldManager(who.grp)) {
+    return fail('当前岗位无权删除模号（仅 ' + MOLD_GROUP_TEXT + ' 可操作）', 403);
+  }
+
+  const no = String(body.no || '').trim().toUpperCase();
+  if (!no) return fail('缺少模号', 400);
+
+  const st0 = await getState(env);
+  const data = st0.data || {};
+  const molds = Array.isArray(data.molds) ? data.molds : [];
+  const del = data.moldDel && typeof data.moldDel === 'object' ? data.moldDel : {};
+
+  if (del[no]) return fail('模号 ' + no + ' 已被删除，请刷新页面', 404);
+
+  const inList = molds.some(m => m && m.no === no);
+  // 基线模号不在 molds[] 里，没有档案的话只能认为它不存在
+  if (!inList && !(data.docs && data.docs[no]) && !(data.moldParts && data.moldParts[no])) {
+    return fail('模号不存在或已被删除，请刷新后重试', 404);
+  }
+
+  if (typeof body.row_ver !== 'number' || body.row_ver !== st0.row_ver) {
+    return {
+      ok: false, conflict: true, status: 409,
+      error: '数据已被他人更新，已为你载入最新数据，请重试',
+      current: st0
+    };
+  }
+
+  const pwd = String(body.pwd || '');
+  if (!pwd) return fail('请输入你本人的登录密码', 400);
+  const v = await verifySelfPwd(env, who.uid, pwd);
+  if (!v.ok) return fail(v.error, v.status);
+
+  const cur = inList ? molds.find(m => m && m.no === no) : null;
+  const label = cur ? (cur.part || '') : ((data.docs && data.docs[no] && data.docs[no].part) || '');
+
+  if (inList) {
+    data.molds = molds.filter(m => !(m && m.no === no));
+  } else {
+    data.moldDel = del;
+    data.moldDel[no] = true;
+  }
+
+  // 关联数据一并清理：工序任务 / 档案 / 供应分派 / 零件清单 / 修模记录 / 档案覆盖层
+  if (data.t) {
+    Object.keys(data.t).forEach(key => {
+      if (key.indexOf(no + '|') === 0) delete data.t[key];
+    });
+  }
+  ['docs', 'ag', 'parts', 'moldParts', 'rev', 'moldOv'].forEach(k => {
+    if (data[k] && typeof data[k] === 'object') delete data[k][no];
+  });
+
+  data.logs = Array.isArray(data.logs) ? data.logs : [];
+  data.logs.unshift({
+    id: 'lg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    no: no, name: '删除模号 ' + no + (label ? ' · ' + label : ''), from: '', to: '',
+    by: who.name, byId: who.uid, at: cnNow()
+  });
+  if (data.logs.length > 300) data.logs.length = 300;
+
+  data.moldStamp = await makeMoldStamp(env, who.uid, data);
+  data.updatedAt = new Date().toISOString();
+
+  const r = await commit(env, data, body.row_ver);
+  if (!r.ok) {
+    return {
+      ok: false, conflict: true, status: 409,
+      error: '数据已被他人更新，已为你载入最新数据，请重试',
+      current: r.current
+    };
+  }
+
+  return {
+    ok: true, row_ver: r.row_ver,
+    moldDel: data.moldDel || {}, molds: data.molds || [],
+    moldParts: data.moldParts || {}, logs: data.logs,
+    msg: '已删除模号 ' + no
+  };
+}
+
+/* ---------------- 零件与工序：全员可维护，改名 / 删除验本人密码 ----------------
+ *
+ * op = add（不需要密码，但要登录）| ren（改名，需要密码）| del（删除，需要密码）
+ * 判定顺序与删除模号一致：操作人 → 模号与零件存在 → 版本 → 密码 → 改库 → 签发签名
+ * 改名会连带把工序任务键从 "模号|P:旧名:Z1" 迁到 "模号|P:新名:Z1"，进度不丢。
+ */
+async function partOp(env, who, body) {
+  const op = String(body.op || '');
+  if (['add', 'ren', 'del'].indexOf(op) < 0) return fail('未知操作类型', 400);
+  if (!who || !who.uid) return fail('未识别到操作人，请返回首页重新选择身份并登录', 401);
+
+  const no = String(body.no || '').trim().toUpperCase();
+  if (!no) return fail('缺少模号', 400);
+
+  const st0 = await getState(env);
+  const data = st0.data || {};
+  if (!data.moldParts || typeof data.moldParts !== 'object') data.moldParts = {};
+  const list = data.moldParts[no];
+  if (!Array.isArray(list)) {
+    return fail('该模号的零件清单尚未同步到云端，请刷新页面后重试', 409);
+  }
+
+  let idx = -1;
+  let before = null;
+  if (op !== 'add') {
+    const id = String(body.id || '');
+    if (!id) return fail('缺少零件标识', 400);
+    idx = list.findIndex(p => p && p.id === id);
+    if (idx < 0) return fail('该零件不存在或已被他人删除，请刷新后重试', 404);
+    before = list[idx];
+  }
+
+  if (typeof body.row_ver !== 'number' || body.row_ver !== st0.row_ver) {
+    return {
+      ok: false, conflict: true, status: 409,
+      error: '零件清单已被他人更新，已为你载入最新数据，请重试',
+      current: st0
+    };
+  }
+
+  if (op !== 'add') {
+    const pwd = String(body.pwd || '');
+    if (!pwd) return fail('请输入你本人的登录密码', 400);
+    const v = await verifySelfPwd(env, who.uid, pwd);
+    if (!v.ok) return fail(v.error, v.status);
+  }
+
+  let text = '';
+
+  if (op === 'add') {
+    const name = String(body.name || '').trim();
+    if (!name) return fail('请填写零件名称', 400);
+    if (name.length > PART_NAME_MAX) return fail(`零件名称请控制在 ${PART_NAME_MAX} 个字内`, 400);
+    if (list.some(p => p && p.name === name)) return fail('该模号下已有「' + name + '」', 409);
+    list.push({
+      id: 'pt-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      name: name,
+      mode: body.mode === 'out' ? 'out' : 'own',
+      keyPart: !!body.keyPart
+    });
+    text = '新建零件「' + name + '」';
+  } else if (op === 'ren') {
+    const name = String(body.name || '').trim();
+    if (!name) return fail('请填写零件名称', 400);
+    if (name.length > PART_NAME_MAX) return fail(`零件名称请控制在 ${PART_NAME_MAX} 个字内`, 400);
+    if (name !== before.name) {
+      if (list.some(p => p && p.id !== before.id && p.name === name)) {
+        return fail('该模号下已有「' + name + '」', 409);
+      }
+      if (data.t && typeof data.t === 'object') {
+        const from = no + '|P:' + before.name + ':';
+        const to = no + '|P:' + name + ':';
+        Object.keys(data.t).forEach(key => {
+          if (key.indexOf(from) !== 0) return;
+          data.t[to + key.slice(from.length)] = data.t[key];
+          delete data.t[key];
+        });
+      }
+      text = '零件改名「' + before.name + '」→「' + name + '」';
+      before.name = name;
+    } else {
+      text = '编辑零件「' + before.name + '」';
+    }
+    if (body.mode !== undefined) before.mode = body.mode === 'out' ? 'out' : 'own';
+    if (body.keyPart !== undefined) before.keyPart = !!body.keyPart;
+  } else {
+    const from = no + '|P:' + before.name + ':';
+    if (data.t && typeof data.t === 'object') {
+      Object.keys(data.t).forEach(key => {
+        if (key.indexOf(from) === 0) delete data.t[key];
+      });
+    }
+    list.splice(idx, 1);
+    text = '删除零件「' + before.name + '」';
+  }
+
+  data.logs = Array.isArray(data.logs) ? data.logs : [];
+  data.logs.unshift({
+    id: 'lg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    no: no, name: no + ' · ' + text, from: '', to: '',
+    by: who.name, byId: who.uid, at: cnNow()
+  });
+  if (data.logs.length > 300) data.logs.length = 300;
+
+  data.moldStamp = await makeMoldStamp(env, who.uid, data);
+  data.updatedAt = new Date().toISOString();
+
+  const r = await commit(env, data, body.row_ver);
+  if (!r.ok) {
+    return {
+      ok: false, conflict: true, status: 409,
+      error: '零件清单已被他人更新，已为你载入最新数据，请重试',
+      current: r.current
+    };
+  }
+
+  return {
+    ok: true, row_ver: r.row_ver, no: no,
+    moldParts: data.moldParts || {}, logs: data.logs,
+    msg: text
   };
 }
 
@@ -1001,6 +1305,26 @@ export default {
         }
         const sync = await gitSync(env, 'retry', who, '全量名录', st.data.sups);
         return reply({ ok: true, sync }, 200);
+      }
+
+      /* 删除模号：服务端判角色 + 判本人登录密码，删完签发 moldStamp */
+      if (method === 'POST' && path === '/api/mold/del') {
+        let body;
+        try { body = await request.json(); } catch (e) {
+          return reply({ ok: false, error: '请求格式错误' }, 400);
+        }
+        const r = await moldDel(env, who, body);
+        return reply(r, r.ok ? 200 : (r.status || 400));
+      }
+
+      /* 零件与工序：新建不用密码，改名 / 删除必须验本人密码 */
+      if (method === 'POST' && path === '/api/part/op') {
+        let body;
+        try { body = await request.json(); } catch (e) {
+          return reply({ ok: false, error: '请求格式错误' }, 400);
+        }
+        const r = await partOp(env, who, body);
+        return reply(r, r.ok ? 200 : (r.status || 400));
       }
 
       if (method === 'POST' && path === '/api/pwd') {

@@ -412,10 +412,13 @@ function hydrate(force) {
         // 云端存的还是老供应商名录时，在这里一并升级，并推回云端
         var supChanged = s.supVer !== SUP_VER;
         if (supChanged) migrateSups(s);
+        // 零件清单同理：云端还是"推导"出来的老结构时，铺成可维护清单再推回
+        var partsChanged = s.partsVer !== PARTS_VER;
+        if (partsChanged) migrateParts(s);
         cache = s;
         write(s);
         sm.setBaseline(s, vmap);
-        if (supChanged) scheduleFlush(s);
+        if (supChanged || partsChanged) scheduleFlush(s);
         setCloud({ status: 'on', text: '已与云端同步', at: u.now(), changed: 0 });
         return cloudInfo();
       });
@@ -493,6 +496,8 @@ function bootstrap() {
   cache = s;
   // 老数据里的供应商是演示名单，升级到当前默认名录（只换种子项，保留用户自建）
   if (s.supVer !== SUP_VER) { migrateSups(s); write(s); }
+  // 零件清单从"穴数推导"升级成"可维护清单"，按原推导结果铺一份，进度不动
+  if (s.partsVer !== PARTS_VER) { migrateParts(s); write(s); }
   // 自建成员的岗位组存在本地，启动时重新注册进权限矩阵，否则重启后掉成"未分配"
   registerExtras(s);
   return s;
@@ -664,6 +669,55 @@ function migrateSups(s) {
   return s;
 }
 
+/* 零件清单版本：v1 起每套模有一份可维护的清单（moldParts），
+ * 不再按穴数自动推导。老数据升级时按原推导结果铺一份，名称与进度都不动。
+ */
+var PARTS_VER = 1;
+
+/* 零件 id 只在单套模内唯一即可 */
+function pid(no, i) { return 'pt-' + no + '-' + i; }
+
+/* 老口径的零件清单：穴数推导的基线件 + 文员手工补录的件 */
+function legacyParts(m, s) {
+  s = s || state();
+  var extra = (s.parts && s.parts[m.no]) || [];
+  var seen = {};
+  var out = [];
+  seed.partsOf(m).forEach(function (p) {
+    seen[p.name] = 1;
+    out.push({ name: p.name, mode: p.mode === 'out' ? 'out' : 'own', keyPart: !!p.keyPart });
+  });
+  extra.forEach(function (p) {
+    if (!p || !p.name || seen[p.name]) return;
+    seen[p.name] = 1;
+    out.push({ name: p.name, mode: p.mode === 'out' ? 'out' : 'own', keyPart: !!p.keyPart });
+  });
+  return out;
+}
+
+/* 一次性把"推导出来的零件"落成"可维护的清单"。
+ * 幂等：partsVer 已是当前版本就直接返回，不会覆盖用户后来的增删改。
+ */
+function migrateParts(s) {
+  if (!s) return s;
+  if (s.partsVer === PARTS_VER) return s;
+  if (!s.moldParts || typeof s.moldParts !== 'object') s.moldParts = {};
+  var del = s.moldDel || {};
+  var all = seed.MOLDS.concat(s.molds || []);
+  var self = s;
+  all.forEach(function (m) {
+    if (!m || !m.no || del[m.no]) return;
+    if (Array.isArray(self.moldParts[m.no])) return;
+    var list = legacyParts(m, self).map(function (p, i) {
+      return { id: pid(m.no, i), name: p.name, mode: p.mode, keyPart: !!p.keyPart };
+    });
+    if (!list.length) list.push({ id: pid(m.no, 0), name: '模仁', mode: 'own', keyPart: true });
+    self.moldParts[m.no] = list;
+  });
+  s.partsVer = PARTS_VER;
+  return s;
+}
+
 /* 每套模的外发分派：base / hr 两类整体外发件的供应商 */
 function initAssign(list) {
   var ag = {};
@@ -726,7 +780,9 @@ function initState() {
     molds: [],      // 主管新建的模号（seed 里的是基线）
     docs: docs,     // 每套模的设计整体标记与建档人
     ag: initAssign(seed.MOLDS), // 模胚 / 热流道供应商分派
-    parts: {},      // 文员/采购手工补录的零件（按模号），基线零件仍由穴数推导
+    parts: {},      // 已废弃：老版本的手工补录零件，迁移后并入 moldParts
+    moldParts: {},  // 每套模的零件清单（可维护），新模号默认一件「模仁」
+    partsVer: 0,    // 0 = 还没迁移，bootstrap 时按老口径铺一份
     sups: initSuppliers(),      // 供应商名录（可增改）
     supVer: SUP_VER,            // 默认供应商名录版本，升级时用来判断是否需要替换
     rev: {},
@@ -1485,6 +1541,11 @@ function createMold(def) {
 
   if (!s.molds) s.molds = [];
   s.molds.push(mold);
+
+  // 新模号默认只有一件「模仁」，需要分件时在「零件与工序」里加，名称随时可改
+  if (!s.moldParts) s.moldParts = {};
+  s.moldParts[no] = [{ id: pid(no, 0), name: '模仁', mode: 'own', keyPart: true }];
+
   initTasks(s.t, mold, true);
 
   if (!s.docs) s.docs = {};
@@ -1554,43 +1615,52 @@ function updateMold(no, patch) {
   return { ok: true };
 }
 
-/* 删除模号：仅主管 / 设计人员（perm.CAPS.delMold）
- * seed 基线模号来自代码常量，无法物理删除 → 写 moldDel 标记隐藏；
- * 自建模号直接从 molds 移除。两种情况都清理关联数据（任务 / 档案 / 分派 / 补录零件 / 修模）。
+/* ---------------- 删除模号：角色 + 本人登录密码（服务端判定） ----------------
+ * 前端只做两件事：拦住没权限的人、把密码送到服务端。
+ * 真正的删除在 Worker 里完成 —— 先验角色，再验"操作人本人"的登录密码，
+ * 验过才删除，并给删除结果签一个 HMAC 签名（moldStamp）。
+ * 这样即使有人跳过界面直接改整包数据提交，也会被 /api/commit 的角色守卫挡回来。
  */
-function removeMold(no) {
-  var no1 = deny('delMold');
-  if (no1) return no1;
+function moldGuard(no, pwd) {
+  if (!authUser || !authUser.uid) return '未识别到操作人，请返回首页重新选择身份并登录';
+  if (!perm.allows(authUser.uid, 'delMold')) return '当前岗位无权删除模号（仅主管 / 设计人员 可操作）';
+  if (!String(no || '').trim()) return '缺少模号';
+  if (!pwd) return '请输入你本人的登录密码';
+  return null;
+}
+
+function delMold(no, pwd) {
   no = String(no || '').trim().toUpperCase();
-  var cur = findByNo(no);
-  if (!cur) return { ok: false, msg: '模号不存在或已删除' };
-  var s = state();
+  var bad = moldGuard(no, pwd);
+  if (bad) return Promise.resolve({ ok: false, msg: bad });
 
-  var isSeed = false;
-  seed.MOLDS.forEach(function (x) { if (x.no === no) isSeed = true; });
-
-  if (isSeed) {
-    if (!s.moldDel) s.moldDel = {};
-    s.moldDel[no] = true;
-  } else {
-    s.molds = (s.molds || []).filter(function (x) { return x.no !== no; });
-  }
-
-  // 清理该模号的任务节点（key 形如 "SP26128|P:型腔:Z1"）
-  if (s.t) {
-    Object.keys(s.t).forEach(function (key) {
-      if (key.indexOf(no + '|') === 0) delete s.t[key];
-    });
-  }
-  if (s.docs) delete s.docs[no];
-  if (s.ag) delete s.ag[no];
-  if (s.parts) delete s.parts[no];
-  if (s.rev) delete s.rev[no];
-  if (s.moldOv) delete s.moldOv[no];
-
-  pushLog(s, '删除模号 ' + no + ' · ' + (cur.part || ''), no, '');
-  commit(s);
-  return { ok: true, msg: '已删除模号 ' + no };
+  return api('POST', '/api/mold/del', { no: no, pwd: pwd, row_ver: baseline.row_ver }).then(function (r) {
+    if (r && r.ok) {
+      baseline.row_ver = r.row_ver; baseline.has = true;
+      var s = state();
+      if (r.moldDel) s.moldDel = r.moldDel;
+      if (Array.isArray(r.molds)) s.molds = r.molds;
+      if (r.moldParts) s.moldParts = r.moldParts;
+      if (Array.isArray(r.logs)) s.logs = r.logs;
+      cache = s;
+      write(s);
+      return { ok: true, msg: r.msg || ('已删除模号 ' + no) };
+    }
+    if (r && r.conflict && r.current) {
+      baseline.row_ver = r.current.row_ver; baseline.has = true;
+      if (r.current.data) {
+        var cur = state();
+        mergeInto(cur, r.current.data);
+        if (authUser && authUser.uid) cur.user = authUser.uid;
+        cache = cur;
+        write(cur);
+      }
+      return { ok: false, conflict: true, msg: (r && r.error) || '数据已被他人更新，请重试' };
+    }
+    return { ok: false, msg: (r && r.error) || '删除失败，请稍后重试' };
+  }, function (e) {
+    return { ok: false, msg: (e && e.unauth) ? '登录已过期，请重新登录' : '网络异常，删除未生效' };
+  });
 }
 
 function merge(a, b) {
@@ -1945,6 +2015,7 @@ function partDetail(mold, p) {
   var mode = outN === procs.length ? 'out' : (outN === 0 ? 'own' : 'mix');
 
   return {
+    id: p.id || '',
     name: p.name,
     key: p.key,
     manual: !!p.manual,
@@ -1971,37 +2042,30 @@ function partDetail(mold, p) {
   };
 }
 
-/* 零件清单 = 穴数推导的基线件 + 文员/采购手工补录的件（改模拆件、临时加镶件）
- * 补录件同样铺 7 道工序，进度口径与基线件完全一致
+/* 零件清单：每套模一份可维护的列表（state.moldParts[模号]）。
+ * 默认只有一件「模仁」，用户可自己加件、改名、删件（改名 / 删除要验本人密码）。
+ * 兜底：万一某套模还没迁移（换了设备、云端还没拉全），按老口径推导一份，只读不写库。
  */
 function moldPartsFor(m) {
   var s = state();
-  var extra = (s.parts && s.parts[m.no]) || [];
-  var base = seed.partsOf(m);
-  var seen = {};
-  base.forEach(function (p) {
-    seen[p.name] = 1;
-  });
+  var stored = s.moldParts && s.moldParts[m.no];
+  var list = Array.isArray(stored) ? stored : legacyParts(m, s);
 
-  var add = [];
-  extra.forEach(function (p, i) {
-    if (seen[p.name]) return;
-    seen[p.name] = 1;
+  return list.map(function (p, i) {
     var out = p.mode === 'out';
-    add.push({
+    return {
+      id: p.id || pid(m.no, i),
       name: p.name,
       key: m.no + '|' + p.name,
-      idx: base.length + i,
-      off: 0,
+      idx: i,
+      off: i * 2,
       mode: p.mode || 'own',
       modeText: out ? '外发加工' : '本厂自加工',
       sup: out ? seed.SUPPLIERS.cnc : null,
       keyPart: !!p.keyPart,
       manual: true
-    });
+    };
   });
-
-  return base.concat(add);
 }
 
 function partsOf(mold) {
@@ -2243,64 +2307,117 @@ function updateTask(key, next, opts) {
   return { ok: true, st: st, clientId: clientId };
 }
 
-/* 文员 / 采购：在模号下补录零件，7 道工序随件铺好
- * 基线零件由穴数推导，改模拆件、临时加镶件这类情况从这里补
+/* ---------------- 零件与工序：全员可维护（改名 / 删除验本人密码） ----------------
+ * 和删除模号一样，判定与落库都在服务端（/api/part/op）：
+ *   新建零件不用密码，改名和删除必须输入一次本人的登录密码。
+ * 前端只负责把密码送上去、把服务端的结果铺回本地。
  */
-function addPart(no, name, opt) {
-  var no1 = deny('intake');
-  if (no1) return no1;
-  opt = opt || {};
-  var s = state();
-  var m = findByNo(no);
-  if (!m) return { ok: false, msg: '模号不存在' };
-
-  var nm = String(name || '').trim();
-  if (!nm) return { ok: false, msg: '请填写零件名称' };
-  if (nm.length > 10) return { ok: false, msg: '零件名称请控制在 10 个字内' };
-
-  var dup = moldPartsFor(m).some(function (p) {
-    return p.name === nm;
-  });
-  if (dup) return { ok: false, msg: '该模号下已有「' + nm + '」' };
-
-  if (!s.parts) s.parts = {};
-  if (!s.parts[no]) s.parts[no] = [];
-  s.parts[no].push({
-    name: nm,
-    mode: opt.mode === 'out' ? 'out' : 'own',
-    keyPart: !!opt.keyPart
-  });
-
-  ensureTasks(s.t, m);
-  pushLog(s, '录入零件 ' + nm + ' · ' + (opt.mode === 'out' ? '外发加工' : '本厂自加工') + ' · 已铺 7 道工序', no, '');
-  commit(s);
-  return { ok: true, name: nm };
+function partGuard(op, pwd) {
+  if (!authUser || !authUser.uid) return '未识别到操作人，请返回首页重新选择身份并登录';
+  if (op !== 'add' && !pwd) return '请输入你本人的登录密码';
+  return null;
 }
 
-/* 误录件可删；已开工的不许删，避免进度凭空消失 */
-function removePart(no, name) {
-  var no1 = deny('intake');
-  if (no1) return no1;
-  var s = state();
-  var list = (s.parts && s.parts[no]) || [];
-  var idx = -1;
-  list.forEach(function (p, i) {
-    if (p.name === name) idx = i;
-  });
-  if (idx < 0) return { ok: false, msg: '基线零件不可删除，只能改承接方' };
+function partOp(op, no, id, patch, pwd) {
+  no = String(no || '').trim().toUpperCase();
+  var bad = partGuard(op, pwd);
+  if (bad) return Promise.resolve({ ok: false, msg: bad });
 
-  var started = seed.PROC.some(function (pr) {
-    return taskOf(k(no, 'P:' + name + ':' + pr.code)).st !== 'todo';
-  });
-  if (started) return { ok: false, msg: '该件已开工，先把工序改回未开始再删' };
+  var body = { op: op, no: no, row_ver: baseline.row_ver };
+  if (id) body.id = id;
+  if (patch) {
+    if (patch.name !== undefined) body.name = patch.name;
+    if (patch.mode !== undefined) body.mode = patch.mode;
+    if (patch.keyPart !== undefined) body.keyPart = !!patch.keyPart;
+  }
+  if (pwd) body.pwd = pwd;
 
-  seed.PROC.forEach(function (pr) {
-    delete s.t[k(no, 'P:' + name + ':' + pr.code)];
+  return api('POST', '/api/part/op', body).then(function (r) {
+    if (r && r.ok) {
+      baseline.row_ver = r.row_ver; baseline.has = true;
+      var s = state();
+      var before = null;
+      if (op !== 'add') {
+        var old = (s.moldParts && s.moldParts[no]) || [];
+        old.forEach(function (p) { if (p.id === id) before = p; });
+      }
+      if (r.moldParts) s.moldParts = r.moldParts;
+      if (Array.isArray(r.logs)) s.logs = r.logs;
+
+      // 工序任务键跟着零件名走，否则改名 / 删件会把进度变成孤儿
+      if (op === 'ren' && before && before.name !== body.name) {
+        migratePartKeys(s, no, before.name, body.name);
+      } else if (op === 'del' && before) {
+        dropPartKeys(s, no, before.name);
+      }
+
+      var m = findByNo(no);
+      if (m) ensureTasks(s.t, m);   // 新件把 7 道工序铺好，缺的旧件补回来
+
+      cache = s;
+      write(s);
+      return { ok: true, msg: r.msg || '已保存' };
+    }
+    if (r && r.conflict && r.current) {
+      baseline.row_ver = r.current.row_ver; baseline.has = true;
+      if (r.current.data) {
+        var cur = state();
+        mergeInto(cur, r.current.data);
+        if (authUser && authUser.uid) cur.user = authUser.uid;
+        cache = cur;
+        write(cur);
+      }
+      return { ok: false, conflict: true, msg: (r && r.error) || '零件清单已被他人更新，请重试' };
+    }
+    return { ok: false, msg: (r && r.error) || '操作未生效，请稍后重试' };
+  }, function (e) {
+    return { ok: false, msg: (e && e.unauth) ? '登录已过期，请重新登录' : '网络异常，操作未生效' };
   });
-  list.splice(idx, 1);
-  pushLog(s, '删除补录零件 ' + name, no, '');
-  commit(s);
-  return { ok: true };
+}
+
+/* 改名：把 "模号|P:旧名:Z1" 整批搬到新名下 */
+function migratePartKeys(s, no, oldName, newName) {
+  if (!s.t || !oldName || !newName || oldName === newName) return;
+  var from = no + '|P:' + oldName + ':';
+  var to = no + '|P:' + newName + ':';
+  Object.keys(s.t).forEach(function (key) {
+    if (key.indexOf(from) !== 0) return;
+    s.t[to + key.slice(from.length)] = s.t[key];
+    delete s.t[key];
+  });
+}
+
+function dropPartKeys(s, no, name) {
+  if (!s.t || !name) return;
+  var from = no + '|P:' + name + ':';
+  Object.keys(s.t).forEach(function (key) {
+    if (key.indexOf(from) === 0) delete s.t[key];
+  });
+}
+
+/* 新建零件：所有岗位都能建，不用密码 */
+function addPart(no, name, opt) {
+  opt = opt || {};
+  var nm = String(name || '').trim();
+  if (!nm) return Promise.resolve({ ok: false, msg: '请填写零件名称' });
+  if (nm.length > 10) return Promise.resolve({ ok: false, msg: '零件名称请控制在 10 个字内' });
+  return partOp('add', no, '', { name: nm, mode: opt.mode === 'out' ? 'out' : 'own', keyPart: !!opt.keyPart }, '');
+}
+
+/* 改名 / 改承接方式：需要本人登录密码 */
+function renamePart(no, id, patch, pwd) {
+  var nm = String((patch && patch.name) || '').trim();
+  if (!nm) return Promise.resolve({ ok: false, msg: '请填写零件名称' });
+  if (nm.length > 10) return Promise.resolve({ ok: false, msg: '零件名称请控制在 10 个字内' });
+  var p = { name: nm };
+  if (patch && patch.mode !== undefined) p.mode = patch.mode;
+  if (patch && patch.keyPart !== undefined) p.keyPart = patch.keyPart;
+  return partOp('ren', no, id, p, pwd);
+}
+
+/* 删除零件：需要本人登录密码，任何岗位都可删 */
+function removePart(no, id, pwd) {
+  return partOp('del', no, id, null, pwd);
 }
 
 /* 文员确认某道工序改外发 / 改本厂 */
@@ -2770,7 +2887,7 @@ module.exports = {
   // 建号与档案
   createMold: createMold,
   updateMold: updateMold,
-  removeMold: removeMold,
+  delMold: delMold,          // 删除模号：服务端验角色 + 本人登录密码
   moldDoc: moldDoc,
   setDesign: setDesign,
   // 齐套装配
@@ -2781,8 +2898,9 @@ module.exports = {
   myPerm: myPerm,
   visibleMolds: visibleMolds,
   visibleStats: visibleStats,
-  addPart: addPart,
-  removePart: removePart,
+  addPart: addPart,          // 新建零件（全员，不用密码）
+  renamePart: renamePart,    // 零件改名 / 改承接方式（要本人密码）
+  removePart: removePart,    // 删除零件（要本人密码）
   moldPartsFor: moldPartsFor,
   permGroups: perm.GROUP_NAME,
   scopeOf: perm.scopeOf,

@@ -495,7 +495,6 @@
     h += '</div><div style="display:flex;gap:8px;flex-wrap:wrap">';
     if (canSee('editInfo')) h += '<button class="btn btn-line btn-sm" data-action="edit" data-no="' + esc(no) + '">编辑档案</button>';
     h += '<button class="btn btn-line btn-sm" data-action="rev" data-no="' + esc(no) + '">修模 R' + (d.rev || 0) + '</button>';
-    if (canSee('intake')) h += '<button class="btn btn-line btn-sm" data-action="add-part" data-no="' + esc(no) + '">补录零件</button>';
     if (canSee('delMold')) h += '<button class="btn btn-danger btn-sm" data-action="del-mold" data-no="' + esc(no) + '">删除模号</button>';
     h += '</div></div>';
 
@@ -575,10 +574,16 @@
 
     // 右列：零件工序
     h += '<div>';
-    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">零件与工序</div><div class="card-sub">点击工序推进状态</div></div><div class="card-bd">';
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">零件与工序</div>' +
+      '<button class="btn btn-line btn-sm" data-action="add-part" data-no="' + esc(no) + '">＋ 新建零件</button></div><div class="card-bd">';
+    if (!d.parts.length) h += '<div class="empty">还没有零件，点右上角「＋ 新建零件」加一件</div>';
     d.parts.forEach(function (p) {
       h += '<div class="part-block">';
-      h += '<div class="part-hd"><span class="part-nm">' + esc(p.name) + (p.keyPart ? ' <span class="tiny" style="color:var(--pri)">关键件</span>' : '') + '</span><span class="tag ' + (p.pct >= 100 ? 'st-done' : (p.blk ? 'st-blk' : 'st-run')) + '">' + p.pct + '%</span></div>';
+      h += '<div class="part-hd"><span class="part-nm">' + esc(p.name) + (p.keyPart ? ' <span class="tiny" style="color:var(--pri)">关键件</span>' : '') + '</span>';
+      h += '<span class="part-ops">' +
+        '<button class="btn btn-line btn-sm" data-action="edit-part" data-no="' + esc(no) + '" data-id="' + esc(p.id) + '">编辑</button>' +
+        '<button class="btn btn-line btn-sm" data-action="del-part" data-no="' + esc(no) + '" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '">删除</button>' +
+        '<span class="tag ' + (p.pct >= 100 ? 'st-done' : (p.blk ? 'st-blk' : 'st-run')) + '">' + p.pct + '%</span></span></div>';
       h += '<div class="tiny mut" style="margin-bottom:8px">' + esc(p.modeText) + (p.supOut ? ' · ' + esc(p.supOut) : '') + ' · ' + p.done + '/' + p.procs.length + ' 道完成</div>';
       p.procs.forEach(function (pr) {
         h += '<div class="proc-row" data-action="task" data-key="' + esc(pr.key) + '">';
@@ -839,20 +844,103 @@
   }
 
   /* 补录零件 */
+  /* 新建零件：所有岗位都能建，不用密码 */
   function openAddPart(no) {
     var body =
-      '<div class="field"><label>零件名称（10 字内）</label><input id="fName" placeholder="如 滑块" maxlength="10" /></div>' +
-      '<div class="field"><label>承接方式</label><select id="fMode"><option value="own">本厂自加工</option><option value="out">外发加工</option></select></div>';
+      '<div class="field"><label>零件名称（10 字内）</label><input id="fName" maxlength="10" placeholder="如 模仁 / 型腔 / 滑块" /></div>' +
+      '<div class="field"><label>承接方式</label><select id="fMode"><option value="own">本厂自加工</option><option value="out">外发加工</option></select></div>' +
+      '<label class="tiny mut" style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><input id="fKey" type="checkbox" style="width:auto" /> 标记为关键件</label>' +
+      '<div class="tiny mut">新建不需要密码；改名和删除需要输入本人登录密码。</div>' +
+      '<div class="form-err" id="fErr" style="display:none"></div>';
     openModal({
-      title: '补录零件', body: body, okText: '录入',
+      title: '新建零件 · ' + no, body: body, okText: '新建',
       onOk: function (modal) {
         var name = modal.querySelector('#fName').value.trim();
-        if (!name) { toast('请填写零件名称', 'err'); return false; }
-        var r = store.addPart(no, name, { mode: modal.querySelector('#fMode').value });
-        if (r && r.ok) { toast('已录入 ' + name); render(); }
-        else { toast((r && r.msg) || '录入失败', 'err'); return false; }
+        modalErr(modal, '');
+        if (!name) { modalErr(modal, '请填写零件名称'); return false; }
+        busy(modal, true, '保存中…');
+        store.addPart(no, name, {
+          mode: modal.querySelector('#fMode').value,
+          keyPart: modal.querySelector('#fKey').checked
+        }).then(function (r) {
+          if (r && r.ok) { if (modal._close) modal._close(); toast('已新建 ' + name); render(); }
+          else { busy(modal, false, '新建'); modalErr(modal, (r && r.msg) || '新建失败'); }
+        });
+        return false;
       }
     });
+  }
+
+  /* 编辑零件：改名 / 改承接方式，必须验本人登录密码 */
+  function openEditPart(no, id) {
+    var m = store.getMold(no);
+    if (!m) return;
+    var hit = null;
+    (m.parts || []).forEach(function (p) { if (p.id === id) hit = p; });
+    if (!hit) { toast('该零件不存在或已被他人删除', 'err'); render(); return; }
+    var out = hit.mode === 'out';
+    var body =
+      '<div class="field"><label>零件名称（10 字内）</label><input id="fName" maxlength="10" value="' + esc(hit.name) + '" /></div>' +
+      '<div class="field"><label>承接方式</label><select id="fMode">' +
+        '<option value="own"' + (out ? '' : ' selected') + '>本厂自加工</option>' +
+        '<option value="out"' + (out ? ' selected' : '') + '>外发加工</option>' +
+      '</select></div>' +
+      '<label class="tiny mut" style="display:flex;align-items:center;gap:6px;margin-bottom:10px"><input id="fKey" type="checkbox" style="width:auto"' + (hit.keyPart ? ' checked' : '') + ' /> 标记为关键件</label>' +
+      pwdField();
+    var md = openModal({
+      title: '编辑零件 · ' + hit.name, body: body, okText: '保存修改',
+      onOk: function (m2) {
+        var name = m2.querySelector('#fName').value.trim();
+        var inp = m2.querySelector('#fPwd2');
+        var pwd = inp ? inp.value : '';
+        modalErr(m2, '');
+        if (!name) { modalErr(m2, '请填写零件名称'); return false; }
+        if (!pwd) { modalErr(m2, '请输入你本人的登录密码'); if (inp) inp.focus(); return false; }
+        busy(m2, true, '验证中…');
+        store.renamePart(no, id, {
+          name: name,
+          mode: m2.querySelector('#fMode').value,
+          keyPart: m2.querySelector('#fKey').checked
+        }, pwd).then(function (r) {
+          if (r && r.ok) { if (m2._close) m2._close(); toast(r.msg || '已保存'); render(); return; }
+          busy(m2, false, '保存修改');
+          modalErr(m2, (r && r.msg) || '保存失败，请稍后重试');
+          if (inp) { inp.value = ''; inp.focus(); }
+          if (r && r.conflict) setTimeout(function () { if (m2._close) m2._close(); render(); }, 1200);
+        });
+        return false;
+      }
+    });
+    var ok = md.querySelector('[data-ok]');
+    if (ok) ok.setAttribute('data-txt', '保存修改');
+  }
+
+  /* 删除零件：任何岗位都能删，但必须验本人登录密码 */
+  function openDelPart(no, id, name) {
+    var body =
+      '<div class="fhint" style="font-size:13px;color:var(--txt2);line-height:1.7;margin-bottom:14px">' +
+        '删除零件「<b>' + esc(name) + '</b>」会连同它的 7 道工序记录一起清除，<b style="color:var(--er)">不可恢复</b>。' +
+      '</div>' + pwdField();
+    var md = openModal({
+      title: '删除零件 · ' + name, body: body, okText: '确认删除',
+      onOk: function (m2) {
+        var inp = m2.querySelector('#fPwd2');
+        var pwd = inp ? inp.value : '';
+        modalErr(m2, '');
+        if (!pwd) { modalErr(m2, '请输入你本人的登录密码'); if (inp) inp.focus(); return false; }
+        busy(m2, true, '验证中…');
+        store.removePart(no, id, pwd).then(function (r) {
+          if (r && r.ok) { if (m2._close) m2._close(); toast(r.msg || '已删除'); render(); return; }
+          busy(m2, false, '确认删除');
+          modalErr(m2, (r && r.msg) || '删除失败，请稍后重试');
+          if (inp) { inp.value = ''; inp.focus(); }
+          if (r && r.conflict) setTimeout(function () { if (m2._close) m2._close(); render(); }, 1200);
+        });
+        return false;
+      }
+    });
+    var ok = md.querySelector('[data-ok]');
+    if (ok) { ok.className = 'btn btn-danger'; ok.setAttribute('data-txt', '确认删除'); }
   }
 
   /* 阶段确认 S1/S3 */
@@ -1030,18 +1118,42 @@
     });
   }
 
-  /* 删除模号（主管 / 设计） */
+  /* 删除模号（主管 / 设计 + 本人登录密码）
+   * 以前只有一句"确认删除"就删了，现在必须再输一次密码：
+   * 前端把密码原样交给服务端，由服务端验角色、验密码、验版本后才真正删除。
+   */
   function openDelMold(no) {
     var m = store.getMold(no);
     if (!m) return;
-    openSheet('删除模号 ' + no + '？ 该模号的工序、档案、供应分派与修模记录将一并清除，不可恢复。', [
-      { label: '确认删除', danger: true, onClick: function () {
-        var r = store.removeMold(no);
-        if (r && r.ok) { toast(r.msg); go('molds'); }
-        else { toast((r && r.msg) || '删除失败', 'err'); render(); }
-      } },
-      'CANCEL'
-    ]);
+    var body =
+      '<div class="fhint" style="font-size:13px;color:var(--txt2);line-height:1.7;margin-bottom:14px">' +
+        '删除后，该模号的工序进度、档案、供应分派与修模记录将一并清除，<b style="color:var(--er)">不可恢复</b>。' +
+      '</div>' + pwdField();
+    var md = openModal({
+      title: '删除模号 · ' + no, body: body, okText: '确认删除',
+      onOk: function (m2) {
+        var inp = m2.querySelector('#fPwd2');
+        var pwd = inp ? inp.value : '';
+        modalErr(m2, '');
+        if (!pwd) { modalErr(m2, '请输入你本人的登录密码'); if (inp) inp.focus(); return false; }
+        busy(m2, true, '验证中…');
+        store.delMold(no, pwd).then(function (r) {
+          if (r && r.ok) {
+            if (m2._close) m2._close();
+            toast(r.msg || ('已删除模号 ' + no));
+            go('molds');
+            return;
+          }
+          busy(m2, false, '确认删除');
+          modalErr(m2, (r && r.msg) || '删除失败，请稍后重试');
+          if (inp) { inp.value = ''; inp.focus(); }
+          if (r && r.conflict) setTimeout(function () { if (m2._close) m2._close(); render(); }, 1200);
+        });
+        return false;
+      }
+    });
+    var ok = md.querySelector('[data-ok]');
+    if (ok) { ok.className = 'btn btn-danger'; ok.setAttribute('data-txt', '确认删除'); }
   }
   function openSetQuota() {
     var q = store.quota();
@@ -1314,6 +1426,8 @@
     else if (act === 'edit') openEdit(no);
     else if (act === 'rev') openRev(no);
     else if (act === 'add-part') openAddPart(no);
+    else if (act === 'edit-part') openEditPart(no, id);
+    else if (act === 'del-part') openDelPart(no, id, el.getAttribute('data-name') || '');
     else if (act === 'del-mold') openDelMold(no);
     else if (act === 'change-pwd') openChangePwd();
     else if (act === 'sign-out') {

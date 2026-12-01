@@ -315,12 +315,13 @@
           label: "\u6807\u6CE8\u5DE5\u5E8F\u627F\u63A5\u65B9",
           module: "\u8FDB\u5EA6"
         },
+        /* 零件与工序：所有岗位都能新建零件，改名 / 删除由服务端再验一次本人登录密码 */
         intake: {
-          ids: ["zhangys", "luo"],
-          groups: ["clerk", "buyer"],
-          text: "\u6587\u5458 / \u91C7\u8D2D",
-          label: "\u5F55\u5165\u96F6\u4EF6\u4E0E\u52A0\u5DE5\u5546",
-          module: "\u4F9B\u5E94"
+          ids: [],
+          groups: ["manager", "design", "clerk", "buyer", "cnc", "fitter"],
+          text: "\u5168\u4F53\u6210\u5458",
+          label: "\u65B0\u5EFA / \u6539\u5220\u96F6\u4EF6",
+          module: "\u8FDB\u5EA6"
         },
         assign: {
           ids: ["zhangys", "luo"],
@@ -794,10 +795,12 @@
               if (authUser && authUser.uid) s.user = authUser.uid;
               var supChanged = s.supVer !== SUP_VER;
               if (supChanged) migrateSups(s);
+              var partsChanged = s.partsVer !== PARTS_VER;
+              if (partsChanged) migrateParts(s);
               cache = s;
               write(s);
               sm.setBaseline(s, vmap);
-              if (supChanged) scheduleFlush(s);
+              if (supChanged || partsChanged) scheduleFlush(s);
               setCloud({ status: "on", text: "\u5DF2\u4E0E\u4E91\u7AEF\u540C\u6B65", at: u.now(), changed: 0 });
               return cloudInfo();
             });
@@ -858,6 +861,10 @@
         cache = s;
         if (s.supVer !== SUP_VER) {
           migrateSups(s);
+          write(s);
+        }
+        if (s.partsVer !== PARTS_VER) {
+          migrateParts(s);
           write(s);
         }
         registerExtras(s);
@@ -1024,6 +1031,45 @@
         s.supVer = SUP_VER;
         return s;
       }
+      var PARTS_VER = 1;
+      function pid(no, i) {
+        return "pt-" + no + "-" + i;
+      }
+      function legacyParts(m, s) {
+        s = s || state();
+        var extra = s.parts && s.parts[m.no] || [];
+        var seen = {};
+        var out = [];
+        seed.partsOf(m).forEach(function(p) {
+          seen[p.name] = 1;
+          out.push({ name: p.name, mode: p.mode === "out" ? "out" : "own", keyPart: !!p.keyPart });
+        });
+        extra.forEach(function(p) {
+          if (!p || !p.name || seen[p.name]) return;
+          seen[p.name] = 1;
+          out.push({ name: p.name, mode: p.mode === "out" ? "out" : "own", keyPart: !!p.keyPart });
+        });
+        return out;
+      }
+      function migrateParts(s) {
+        if (!s) return s;
+        if (s.partsVer === PARTS_VER) return s;
+        if (!s.moldParts || typeof s.moldParts !== "object") s.moldParts = {};
+        var del = s.moldDel || {};
+        var all = seed.MOLDS.concat(s.molds || []);
+        var self = s;
+        all.forEach(function(m) {
+          if (!m || !m.no || del[m.no]) return;
+          if (Array.isArray(self.moldParts[m.no])) return;
+          var list = legacyParts(m, self).map(function(p, i) {
+            return { id: pid(m.no, i), name: p.name, mode: p.mode, keyPart: !!p.keyPart };
+          });
+          if (!list.length) list.push({ id: pid(m.no, 0), name: "\u6A21\u4EC1", mode: "own", keyPart: true });
+          self.moldParts[m.no] = list;
+        });
+        s.partsVer = PARTS_VER;
+        return s;
+      }
       function initAssign(list) {
         var ag = {};
         list.forEach(function(m) {
@@ -1079,7 +1125,11 @@
           ag: initAssign(seed.MOLDS),
           // 模胚 / 热流道供应商分派
           parts: {},
-          // 文员/采购手工补录的零件（按模号），基线零件仍由穴数推导
+          // 已废弃：老版本的手工补录零件，迁移后并入 moldParts
+          moldParts: {},
+          // 每套模的零件清单（可维护），新模号默认一件「模仁」
+          partsVer: 0,
+          // 0 = 还没迁移，bootstrap 时按老口径铺一份
           sups: initSuppliers(),
           // 供应商名录（可增改）
           supVer: SUP_VER,
@@ -1763,6 +1813,8 @@
         };
         if (!s.molds) s.molds = [];
         s.molds.push(mold);
+        if (!s.moldParts) s.moldParts = {};
+        s.moldParts[no] = [{ id: pid(no, 0), name: "\u6A21\u4EC1", mode: "own", keyPart: true }];
         initTasks(s.t, mold, true);
         if (!s.docs) s.docs = {};
         s.docs[no] = {
@@ -1817,38 +1869,46 @@
         commit(s);
         return { ok: true };
       }
-      function removeMold(no) {
-        var no1 = deny("delMold");
-        if (no1) return no1;
+      function moldGuard(no, pwd) {
+        if (!authUser || !authUser.uid) return "\u672A\u8BC6\u522B\u5230\u64CD\u4F5C\u4EBA\uFF0C\u8BF7\u8FD4\u56DE\u9996\u9875\u91CD\u65B0\u9009\u62E9\u8EAB\u4EFD\u5E76\u767B\u5F55";
+        if (!perm.allows(authUser.uid, "delMold")) return "\u5F53\u524D\u5C97\u4F4D\u65E0\u6743\u5220\u9664\u6A21\u53F7\uFF08\u4EC5\u4E3B\u7BA1 / \u8BBE\u8BA1\u4EBA\u5458 \u53EF\u64CD\u4F5C\uFF09";
+        if (!String(no || "").trim()) return "\u7F3A\u5C11\u6A21\u53F7";
+        if (!pwd) return "\u8BF7\u8F93\u5165\u4F60\u672C\u4EBA\u7684\u767B\u5F55\u5BC6\u7801";
+        return null;
+      }
+      function delMold(no, pwd) {
         no = String(no || "").trim().toUpperCase();
-        var cur = findByNo(no);
-        if (!cur) return { ok: false, msg: "\u6A21\u53F7\u4E0D\u5B58\u5728\u6216\u5DF2\u5220\u9664" };
-        var s = state();
-        var isSeed = false;
-        seed.MOLDS.forEach(function(x) {
-          if (x.no === no) isSeed = true;
+        var bad = moldGuard(no, pwd);
+        if (bad) return Promise.resolve({ ok: false, msg: bad });
+        return api("POST", "/api/mold/del", { no, pwd, row_ver: baseline.row_ver }).then(function(r) {
+          if (r && r.ok) {
+            baseline.row_ver = r.row_ver;
+            baseline.has = true;
+            var s = state();
+            if (r.moldDel) s.moldDel = r.moldDel;
+            if (Array.isArray(r.molds)) s.molds = r.molds;
+            if (r.moldParts) s.moldParts = r.moldParts;
+            if (Array.isArray(r.logs)) s.logs = r.logs;
+            cache = s;
+            write(s);
+            return { ok: true, msg: r.msg || "\u5DF2\u5220\u9664\u6A21\u53F7 " + no };
+          }
+          if (r && r.conflict && r.current) {
+            baseline.row_ver = r.current.row_ver;
+            baseline.has = true;
+            if (r.current.data) {
+              var cur = state();
+              mergeInto(cur, r.current.data);
+              if (authUser && authUser.uid) cur.user = authUser.uid;
+              cache = cur;
+              write(cur);
+            }
+            return { ok: false, conflict: true, msg: r && r.error || "\u6570\u636E\u5DF2\u88AB\u4ED6\u4EBA\u66F4\u65B0\uFF0C\u8BF7\u91CD\u8BD5" };
+          }
+          return { ok: false, msg: r && r.error || "\u5220\u9664\u5931\u8D25\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5" };
+        }, function(e) {
+          return { ok: false, msg: e && e.unauth ? "\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55" : "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u5220\u9664\u672A\u751F\u6548" };
         });
-        if (isSeed) {
-          if (!s.moldDel) s.moldDel = {};
-          s.moldDel[no] = true;
-        } else {
-          s.molds = (s.molds || []).filter(function(x) {
-            return x.no !== no;
-          });
-        }
-        if (s.t) {
-          Object.keys(s.t).forEach(function(key) {
-            if (key.indexOf(no + "|") === 0) delete s.t[key];
-          });
-        }
-        if (s.docs) delete s.docs[no];
-        if (s.ag) delete s.ag[no];
-        if (s.parts) delete s.parts[no];
-        if (s.rev) delete s.rev[no];
-        if (s.moldOv) delete s.moldOv[no];
-        pushLog(s, "\u5220\u9664\u6A21\u53F7 " + no + " \xB7 " + (cur.part || ""), no, "");
-        commit(s);
-        return { ok: true, msg: "\u5DF2\u5220\u9664\u6A21\u53F7 " + no };
       }
       function merge(a, b) {
         Object.keys(b).forEach(function(key) {
@@ -2167,6 +2227,7 @@
         })[0];
         var mode = outN === procs.length ? "out" : outN === 0 ? "own" : "mix";
         return {
+          id: p.id || "",
           name: p.name,
           key: p.key,
           manual: !!p.manual,
@@ -2196,30 +2257,23 @@
       }
       function moldPartsFor(m) {
         var s = state();
-        var extra = s.parts && s.parts[m.no] || [];
-        var base = seed.partsOf(m);
-        var seen = {};
-        base.forEach(function(p) {
-          seen[p.name] = 1;
-        });
-        var add = [];
-        extra.forEach(function(p, i) {
-          if (seen[p.name]) return;
-          seen[p.name] = 1;
+        var stored = s.moldParts && s.moldParts[m.no];
+        var list = Array.isArray(stored) ? stored : legacyParts(m, s);
+        return list.map(function(p, i) {
           var out = p.mode === "out";
-          add.push({
+          return {
+            id: p.id || pid(m.no, i),
             name: p.name,
             key: m.no + "|" + p.name,
-            idx: base.length + i,
-            off: 0,
+            idx: i,
+            off: i * 2,
             mode: p.mode || "own",
             modeText: out ? "\u5916\u53D1\u52A0\u5DE5" : "\u672C\u5382\u81EA\u52A0\u5DE5",
             sup: out ? seed.SUPPLIERS.cnc : null,
             keyPart: !!p.keyPart,
             manual: true
-          });
+          };
         });
-        return base.concat(add);
       }
       function partsOf(mold) {
         return moldPartsFor(mold).map(function(p) {
@@ -2463,53 +2517,100 @@
         commit(s);
         return { ok: true, st, clientId };
       }
-      function addPart(no, name, opt) {
-        var no1 = deny("intake");
-        if (no1) return no1;
-        opt = opt || {};
-        var s = state();
-        var m = findByNo(no);
-        if (!m) return { ok: false, msg: "\u6A21\u53F7\u4E0D\u5B58\u5728" };
-        var nm = String(name || "").trim();
-        if (!nm) return { ok: false, msg: "\u8BF7\u586B\u5199\u96F6\u4EF6\u540D\u79F0" };
-        if (nm.length > 10) return { ok: false, msg: "\u96F6\u4EF6\u540D\u79F0\u8BF7\u63A7\u5236\u5728 10 \u4E2A\u5B57\u5185" };
-        var dup = moldPartsFor(m).some(function(p) {
-          return p.name === nm;
-        });
-        if (dup) return { ok: false, msg: "\u8BE5\u6A21\u53F7\u4E0B\u5DF2\u6709\u300C" + nm + "\u300D" };
-        if (!s.parts) s.parts = {};
-        if (!s.parts[no]) s.parts[no] = [];
-        s.parts[no].push({
-          name: nm,
-          mode: opt.mode === "out" ? "out" : "own",
-          keyPart: !!opt.keyPart
-        });
-        ensureTasks(s.t, m);
-        pushLog(s, "\u5F55\u5165\u96F6\u4EF6 " + nm + " \xB7 " + (opt.mode === "out" ? "\u5916\u53D1\u52A0\u5DE5" : "\u672C\u5382\u81EA\u52A0\u5DE5") + " \xB7 \u5DF2\u94FA 7 \u9053\u5DE5\u5E8F", no, "");
-        commit(s);
-        return { ok: true, name: nm };
+      function partGuard(op, pwd) {
+        if (!authUser || !authUser.uid) return "\u672A\u8BC6\u522B\u5230\u64CD\u4F5C\u4EBA\uFF0C\u8BF7\u8FD4\u56DE\u9996\u9875\u91CD\u65B0\u9009\u62E9\u8EAB\u4EFD\u5E76\u767B\u5F55";
+        if (op !== "add" && !pwd) return "\u8BF7\u8F93\u5165\u4F60\u672C\u4EBA\u7684\u767B\u5F55\u5BC6\u7801";
+        return null;
       }
-      function removePart(no, name) {
-        var no1 = deny("intake");
-        if (no1) return no1;
-        var s = state();
-        var list = s.parts && s.parts[no] || [];
-        var idx = -1;
-        list.forEach(function(p, i) {
-          if (p.name === name) idx = i;
+      function partOp(op, no, id, patch, pwd) {
+        no = String(no || "").trim().toUpperCase();
+        var bad = partGuard(op, pwd);
+        if (bad) return Promise.resolve({ ok: false, msg: bad });
+        var body = { op, no, row_ver: baseline.row_ver };
+        if (id) body.id = id;
+        if (patch) {
+          if (patch.name !== void 0) body.name = patch.name;
+          if (patch.mode !== void 0) body.mode = patch.mode;
+          if (patch.keyPart !== void 0) body.keyPart = !!patch.keyPart;
+        }
+        if (pwd) body.pwd = pwd;
+        return api("POST", "/api/part/op", body).then(function(r) {
+          if (r && r.ok) {
+            baseline.row_ver = r.row_ver;
+            baseline.has = true;
+            var s = state();
+            var before = null;
+            if (op !== "add") {
+              var old = s.moldParts && s.moldParts[no] || [];
+              old.forEach(function(p) {
+                if (p.id === id) before = p;
+              });
+            }
+            if (r.moldParts) s.moldParts = r.moldParts;
+            if (Array.isArray(r.logs)) s.logs = r.logs;
+            if (op === "ren" && before && before.name !== body.name) {
+              migratePartKeys(s, no, before.name, body.name);
+            } else if (op === "del" && before) {
+              dropPartKeys(s, no, before.name);
+            }
+            var m = findByNo(no);
+            if (m) ensureTasks(s.t, m);
+            cache = s;
+            write(s);
+            return { ok: true, msg: r.msg || "\u5DF2\u4FDD\u5B58" };
+          }
+          if (r && r.conflict && r.current) {
+            baseline.row_ver = r.current.row_ver;
+            baseline.has = true;
+            if (r.current.data) {
+              var cur = state();
+              mergeInto(cur, r.current.data);
+              if (authUser && authUser.uid) cur.user = authUser.uid;
+              cache = cur;
+              write(cur);
+            }
+            return { ok: false, conflict: true, msg: r && r.error || "\u96F6\u4EF6\u6E05\u5355\u5DF2\u88AB\u4ED6\u4EBA\u66F4\u65B0\uFF0C\u8BF7\u91CD\u8BD5" };
+          }
+          return { ok: false, msg: r && r.error || "\u64CD\u4F5C\u672A\u751F\u6548\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5" };
+        }, function(e) {
+          return { ok: false, msg: e && e.unauth ? "\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55" : "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u64CD\u4F5C\u672A\u751F\u6548" };
         });
-        if (idx < 0) return { ok: false, msg: "\u57FA\u7EBF\u96F6\u4EF6\u4E0D\u53EF\u5220\u9664\uFF0C\u53EA\u80FD\u6539\u627F\u63A5\u65B9" };
-        var started = seed.PROC.some(function(pr) {
-          return taskOf(k(no, "P:" + name + ":" + pr.code)).st !== "todo";
+      }
+      function migratePartKeys(s, no, oldName, newName) {
+        if (!s.t || !oldName || !newName || oldName === newName) return;
+        var from = no + "|P:" + oldName + ":";
+        var to = no + "|P:" + newName + ":";
+        Object.keys(s.t).forEach(function(key) {
+          if (key.indexOf(from) !== 0) return;
+          s.t[to + key.slice(from.length)] = s.t[key];
+          delete s.t[key];
         });
-        if (started) return { ok: false, msg: "\u8BE5\u4EF6\u5DF2\u5F00\u5DE5\uFF0C\u5148\u628A\u5DE5\u5E8F\u6539\u56DE\u672A\u5F00\u59CB\u518D\u5220" };
-        seed.PROC.forEach(function(pr) {
-          delete s.t[k(no, "P:" + name + ":" + pr.code)];
+      }
+      function dropPartKeys(s, no, name) {
+        if (!s.t || !name) return;
+        var from = no + "|P:" + name + ":";
+        Object.keys(s.t).forEach(function(key) {
+          if (key.indexOf(from) === 0) delete s.t[key];
         });
-        list.splice(idx, 1);
-        pushLog(s, "\u5220\u9664\u8865\u5F55\u96F6\u4EF6 " + name, no, "");
-        commit(s);
-        return { ok: true };
+      }
+      function addPart(no, name, opt) {
+        opt = opt || {};
+        var nm = String(name || "").trim();
+        if (!nm) return Promise.resolve({ ok: false, msg: "\u8BF7\u586B\u5199\u96F6\u4EF6\u540D\u79F0" });
+        if (nm.length > 10) return Promise.resolve({ ok: false, msg: "\u96F6\u4EF6\u540D\u79F0\u8BF7\u63A7\u5236\u5728 10 \u4E2A\u5B57\u5185" });
+        return partOp("add", no, "", { name: nm, mode: opt.mode === "out" ? "out" : "own", keyPart: !!opt.keyPart }, "");
+      }
+      function renamePart(no, id, patch, pwd) {
+        var nm = String(patch && patch.name || "").trim();
+        if (!nm) return Promise.resolve({ ok: false, msg: "\u8BF7\u586B\u5199\u96F6\u4EF6\u540D\u79F0" });
+        if (nm.length > 10) return Promise.resolve({ ok: false, msg: "\u96F6\u4EF6\u540D\u79F0\u8BF7\u63A7\u5236\u5728 10 \u4E2A\u5B57\u5185" });
+        var p = { name: nm };
+        if (patch && patch.mode !== void 0) p.mode = patch.mode;
+        if (patch && patch.keyPart !== void 0) p.keyPart = patch.keyPart;
+        return partOp("ren", no, id, p, pwd);
+      }
+      function removePart(no, id, pwd) {
+        return partOp("del", no, id, null, pwd);
       }
       function setProcMode(key, mode, sup) {
         var no1 = deny("mode");
@@ -2933,7 +3034,8 @@
         // 建号与档案
         createMold,
         updateMold,
-        removeMold,
+        delMold,
+        // 删除模号：服务端验角色 + 本人登录密码
         moldDoc,
         setDesign,
         // 齐套装配
@@ -2945,7 +3047,11 @@
         visibleMolds,
         visibleStats,
         addPart,
+        // 新建零件（全员，不用密码）
+        renamePart,
+        // 零件改名 / 改承接方式（要本人密码）
         removePart,
+        // 删除零件（要本人密码）
         moldPartsFor,
         permGroups: perm.GROUP_NAME,
         scopeOf: perm.scopeOf,
