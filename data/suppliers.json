@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-01T08:48:28.645Z",
+  "updatedAt": "2026-12-01T08:48:32.102Z",
   "updatedBy": "唐明姚",
-  "action": "update",
+  "action": "delete",
   "target": "DBG测试",
-  "count": 20,
+  "count": 19,
   "suppliers": [
     {
       "id": "sp-base",
@@ -250,19 +250,6 @@
       "email": "",
       "addr": "",
       "lead": 6,
-      "on": true
-    },
-    {
-      "id": "sp-mx4gfr8pd7k",
-      "name": "DBG测试",
-      "short": "DBG测",
-      "cat": "other",
-      "catName": "其他外协",
-      "contact": "",
-      "phone": "",
-      "email": "",
-      "addr": "",
-      "lead": 5,
       "on": true
     }
   ]
