@@ -424,6 +424,26 @@ button { font-family: inherit; }
   .gate-intro { padding: 16px 14px; }
 }
 
+/* 工作台小屏：模号行原本有 180px 固定进度条，会把整行撑出屏幕 */
+@media (max-width: 720px) {
+  .mrow { gap: 10px; padding: 12px 13px; }
+  .mrow-bar { width: auto; flex: 1 1 56px; min-width: 44px; }
+  .mrow-pct { width: 36px; font-size: 13px; }
+  .mrow-tag { display: none; }
+
+  /* 顶栏：品牌 + 右侧状态一行，标签栏另起一行可横向滚动，避免整体被撑宽 */
+  .topbar-in { height: auto; flex-wrap: wrap; gap: 8px; padding: 9px 12px 0; }
+  .brand { flex: 0 0 auto; }
+  .brand-txt b { font-size: 14px; }
+  .brand-txt span { display: none; }
+  .top-right { margin-left: auto; gap: 8px; }
+  .cloud-pill { padding: 5px 8px; }
+  .cloud-pill #cloudT { display: none; }
+  .tabs { order: 9; flex: 0 0 100%; width: 100%; overflow-x: auto; gap: 0; align-self: auto; }
+  .tab { padding: 0 12px; height: 42px; }
+  .tab.on::after { left: 10px; right: 10px; height: 2.5px; }
+}
+
 .gate-foot { text-align: center; font-size: 12px; color: var(--mut2); }
 </style>
 </head>
