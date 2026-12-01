@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T08:57:59.238Z",
+  "updatedAt": "2026-12-01T08:58:05.904Z",
   "updatedBy": "唐明姚",
   "action": "update",
   "target": "模拟器测试-待删",
@@ -263,7 +263,7 @@
       "email": "",
       "addr": "",
       "lead": 9,
-      "on": true
+      "on": false
     }
   ]
 }
