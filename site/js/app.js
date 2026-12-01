@@ -1,4 +1,4 @@
-/* 松宝工模部 · 模号进度协同 —— 网页工作台（全屏 SPA）
+/* 松宝模具部 · 模号进度协同 —— 网页工作台（全屏 SPA）
  * 依赖 window.store（bundle.js 暴露），实现 4 个主视图 + 详情 + 全部操作。
  */
 (function () {
@@ -12,6 +12,7 @@
   var MAT = ['ABS', 'PP', 'PE', 'POM', 'PC', 'PA', 'PMMA'];
   var TPL = [{ v: 'A', n: '新开模' }, { v: 'B', n: '外发开模' }, { v: 'C', n: '共用改制' }];
   var PROC_SUP_CAT = { Z1: ['cnc', 'other'], Z2: ['cnc', 'other'], Z3: ['cnc'], Z4: ['cnc'], Z5: ['wire'], Z6: ['wire'], Z7: ['other'] };
+  var IDENT_KEY = 'wb_ident_v1';
 
   /* ================= 工具 ================= */
   function $(id) { return document.getElementById(id); }
@@ -24,6 +25,8 @@
     var wd = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
     return (d.getMonth() + 1) + '月' + d.getDate() + '日 · 星期' + wd;
   }
+  function readIdent() { try { return localStorage.getItem(IDENT_KEY); } catch (e) { return null; } }
+  function writeIdent(id) { try { localStorage.setItem(IDENT_KEY, id); } catch (e) {} }
 
   /* ================= toast ================= */
   var toastTimer = null;
@@ -122,6 +125,121 @@
     var h = (location.hash || '').replace(/^#\/?/, '');
     if (h.indexOf('detail/') === 0) { cur.view = 'detail'; cur.no = decodeURIComponent(h.slice(7)); }
     else if (['workbench', 'molds', 'supply', 'mine'].indexOf(h) >= 0) cur.view = h;
+  }
+
+  /* ================= 身份选择首页（进入工作台前的闸门） ================= */
+  function isGate() { var g = $('gate'); return !!(g && !g.hidden); }
+  function showGate() {
+    $('gate').hidden = false;
+    $('topbar').style.display = 'none';
+    $('view').style.display = 'none';
+    $('foot').style.display = 'none';
+    renderGate();
+    window.scrollTo(0, 0);
+    try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  }
+  function showApp() {
+    $('gate').hidden = true;
+    $('topbar').style.display = '';
+    $('view').style.display = '';
+    $('foot').style.display = '';
+    render();
+    window.scrollTo(0, 0);
+  }
+  function renderGate() {
+    var members = store.members();
+    var h = '';
+    members.forEach(function (m) {
+      var my = store.myStat(m.id);
+      h += '<button type="button" class="who-opt" data-gate-id="' + esc(m.id) + '">' +
+        '<span class="av" style="background:' + esc(m.color || '#1B5FBE') + '">' + esc((m.name || '?').slice(0, 1)) + '</span>' +
+        '<span class="grow" style="display:flex;flex-direction:column">' +
+          '<span class="who-opt-nm">' + esc(m.name) + '</span>' +
+          '<span class="who-opt-role">' + esc(m.groupName || m.role || '') + (m.duty ? ' · ' + esc(m.duty) : '') + '</span>' +
+        '</span>' +
+        '<span class="who-opt-todo num">' + my.todo + ' 待办</span>' +
+        '</button>';
+    });
+    $('whoSelectMenu').innerHTML = h;
+    initAddrMap();
+  }
+  function pickIdent(id) {
+    store.setUser(id);
+    writeIdent(id);
+    parseHash();
+    toast('已进入 · ' + (store.getUser().name || ''));
+    closeWhoMenu();
+    var gate = $('gate');
+    gate.classList.add('gate-leave');
+    setTimeout(function () {
+      gate.classList.remove('gate-leave');
+      showApp();
+    }, 180);
+  }
+
+  /* ================= 公司地址地图（高德地图 JS API 2.0） ================= */
+  var ADDR = { name: '松宝模具部', line: '广东省东莞市茶山镇京山第三工业区四路五号1栋', lat: 23.084562, lng: 113.840864 };
+  var ADDR_NAV = 'https://uri.amap.com/navigation?to=113.840864,23.084562,松宝模具部&mode=car&coordinate=gaode';
+  var amapLoaded = false;
+  var amapPromise = null;
+  function isAmapPlaceholder(k) { return !k || /占位|替换|申请|YOUR_|PLACEHOLDER/i.test(String(k)); }
+  function addrFallback(el) {
+    el.innerHTML =
+      '<div class="addr-map-fallback">' +
+        '<svg width="34" height="42" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 0C7.6 0 0 7.6 0 17c0 12.6 17 27 17 27s17-14.4 17-27C34 7.6 26.4 0 17 0z" fill="#1B5FBE"/><circle cx="17" cy="17" r="6.5" fill="#fff"/></svg>' +
+        '<div style="font-weight:600;color:var(--txt)">' + ADDR.name + '</div>' +
+        '<div style="color:var(--mut);font-size:12px">' + ADDR.line + '</div>' +
+        '<a class="btn btn-line btn-sm" href="' + ADDR_NAV + '" target="_blank" rel="noopener">导航到这里 ›</a>' +
+      '</div>';
+  }
+  function loadAMap(cfg) {
+    if (amapLoaded) return Promise.resolve();
+    if (amapPromise) return amapPromise;
+    amapPromise = new Promise(function (resolve, reject) {
+      window._AMapSecurityConfig = { securityJsCode: cfg.securityJsCode };
+      var s = document.createElement('script');
+      s.src = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(cfg.key);
+      s.async = true;
+      s.onload = function () { amapLoaded = true; resolve(); };
+      s.onerror = function () { amapPromise = null; reject(new Error('AMap 加载失败')); };
+      document.head.appendChild(s);
+    });
+    return amapPromise;
+  }
+  function renderAddrMap(el) {
+    var map = new AMap.Map(el, { zoom: 16, center: [ADDR.lng, ADDR.lat], resizeEnable: true });
+    // 图片标记：AMap.Icon（本地自定义图钉 PNG，品牌蓝）
+    var marker = new AMap.Marker({
+      position: [ADDR.lng, ADDR.lat],
+      icon: new AMap.Icon({ image: 'assets/marker-pin.png', size: new AMap.Size(44, 52), imageSize: new AMap.Size(44, 52), anchor: 'bottom-center' }),
+      offset: new AMap.Pixel(0, 0),
+      zIndex: 120,
+      title: ADDR.name
+    });
+    map.add(marker);
+    // 文字标注：AMap.Text 公司名气泡
+    map.add(new AMap.Text({
+      text: ADDR.name,
+      position: [ADDR.lng, ADDR.lat],
+      anchor: 'bottom-center',
+      offset: new AMap.Pixel(0, -58),
+      style: {
+        'background': '#fff', 'padding': '7px 14px', 'border-radius': '10px',
+        'box-shadow': '0 4px 16px rgba(0,0,0,.18)', 'font-size': '13px', 'font-weight': '600',
+        'color': '#171A1F', 'white-space': 'nowrap', 'border': '1px solid #EAECEF'
+      }
+    }));
+  }
+  function initAddrMap() {
+    var el = $('addrMap');
+    if (!el) return;
+    el.innerHTML = '';
+    var cfg = window.AMAP_CONFIG || {};
+    if (isAmapPlaceholder(cfg.key) || isAmapPlaceholder(cfg.securityJsCode)) { addrFallback(el); return; }
+    loadAMap(cfg).then(function () {
+      try { renderAddrMap(el); }
+      catch (e) { addrFallback(el); }
+    }).catch(function () { addrFallback(el); });
   }
 
   /* ================= 权限 ================= */
@@ -530,13 +648,25 @@
 
   /* ================= 操作 ================= */
 
-  /* 身份切换 */
+  /* 身份切换：回到首页重新选择 */
   function openWho() {
-    var members = store.members();
-    var curId = store.getUser().id;
-    openSheet('切换身份', members.map(function (m) {
-      return { label: m.name + ' · ' + m.groupName + (m.id === curId ? '（当前）' : ''), onClick: function () { store.setUser(m.id); toast('已切换为 ' + m.name); render(); } };
-    }).concat(['CANCEL']));
+    showGate();
+  }
+
+  /* 身份选择下拉（原生软件式交互） */
+  function toggleWhoMenu() {
+    var menu = $('whoSelectMenu');
+    var btn = $('whoSelectBtn');
+    if (!menu) return;
+    var show = !menu.classList.contains('show');
+    menu.classList.toggle('show', show);
+    if (btn) btn.classList.toggle('open', show);
+  }
+  function closeWhoMenu() {
+    var menu = $('whoSelectMenu');
+    var btn = $('whoSelectBtn');
+    if (menu) menu.classList.remove('show');
+    if (btn) btn.classList.remove('open');
   }
 
   /* 新建模号 */
@@ -783,6 +913,9 @@
 
   /* ================= 事件委托 ================= */
   document.addEventListener('click', function (e) {
+    // 身份选择首页：点成员卡片进入工作台
+    var gcard = e.target.closest ? e.target.closest('[data-gate-id]') : null;
+    if (gcard) { pickIdent(gcard.getAttribute('data-gate-id')); return; }
     var el = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!el) return;
     var act = el.getAttribute('data-action');
@@ -798,7 +931,7 @@
     else if (act === 'cloud') store.cloudRetry().then(function () { render(); });
     else if (act === 'open-mold') go('detail', no);
     else if (act === 'back') go('molds');
-    else if (act === 'pick-role') { store.setUser(id); toast('已切换身份'); render(); }
+    else if (act === 'pick-role') showGate();
     else if (act === 'task') openTaskSheet(key);
     else if (act === 'stage') onStage(no, code);
     else if (act === 'design-done') onDesignDone(no);
@@ -823,10 +956,31 @@
     store.cloudRetry().then(function () { render(); });
   });
 
+  /* 身份选择下拉：打开/关闭 + 点击外部关闭 + Esc 关闭 */
+  var whoSelectBtn = document.getElementById('whoSelectBtn');
+  if (whoSelectBtn) whoSelectBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    toggleWhoMenu();
+  });
+  document.addEventListener('click', function (e) {
+    var menu = document.getElementById('whoSelectMenu');
+    var sel = document.getElementById('whoSelect');
+    if (menu && menu.classList.contains('show') && sel && !sel.contains(e.target)) closeWhoMenu();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeWhoMenu();
+  });
+
   /* ================= 初始化 ================= */
   store.bootstrap();
+  var saved = readIdent();
+  if (saved) store.setUser(saved);
   parseHash();
-  render();
-  store.hydrate().then(function () { render(); });
-  window.addEventListener('hashchange', function () { parseHash(); render(); });
+  if (saved) showApp();
+  else showGate();
+  store.hydrate().then(function () {
+    if (saved) store.setUser(saved); // 云端回填可能覆盖本地身份，用已选身份兜底
+    if (isGate()) renderGate(); else render();
+  });
+  window.addEventListener('hashchange', function () { if (!isGate()) { parseHash(); render(); } });
 })();

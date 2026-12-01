@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>松宝工模部 · 模号进度协同</title>
+<title>松宝模具部 · 模号进度协同</title>
 <meta name="description" content="面向注塑模具部的模号全流程协同工具：主管建号、设计判定承接方式、采购与文员登记模胚与热流道外发、钳工按工序更新进度，自动汇总每套模具的完成率。" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <style>
 :root {
   --bg: #F4F5F7;
@@ -331,15 +334,180 @@ button { font-family: inherit; }
 
 /* 页脚 */
 .foot { max-width: 1200px; margin: 24px auto; padding: 0 24px 28px; color: var(--mut2); font-size: 12px; text-align: center; }
+
+/* ===== 身份选择首页 ===== */
+.gate { min-height: 100vh; background: linear-gradient(180deg, #F4F5F7 0%, #EAF0F8 100%); display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 64px; transition: opacity .18s ease, transform .18s ease; }
+.gate-leave { opacity: 0; transform: translateY(-8px); }
+.gate-in { width: 100%; max-width: 720px; }
+
+/* 间距规范：板块间统一 24px，移动端 18px */
+.gate-in > * + * { margin-top: 24px; }
+
+.gate-brand { text-align: center; }
+.gate-logo { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 18px; box-shadow: 0 8px 24px rgba(23,69,127,.22); overflow: hidden; }
+.gate-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gate-title { font-size: 23px; font-weight: 800; letter-spacing: 1px; }
+.gate-sub { font-size: 13px; color: var(--mut); margin-top: 5px; }
+
+/* 板块标题 */
+.gate-sec-hd { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+.gate-sec-hd::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--pri); flex: none; }
+.gate-sec-sub { font-size: 12px; color: var(--mut); margin-top: 2px; }
+
+/* 身份选择下拉（核心操作，层级最高，始终在地图之上） */
+.gate-pick { position: relative; z-index: 3000; }
+.gate-pick-label { font-size: 12px; color: var(--mut); font-weight: 600; margin-bottom: 8px; text-align: center; }
+.who-select { position: relative; }
+.who-select-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 54px; padding: 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; font-size: 15px; color: var(--txt); box-shadow: var(--shadow); transition: all .15s; text-align: left; }
+.who-select-btn:hover { border-color: var(--pri); }
+.who-select-btn.open { border-color: var(--pri); box-shadow: 0 0 0 3px var(--pri-soft); }
+.who-select-placeholder { color: var(--mut); }
+.who-select-ar { color: var(--mut2); font-size: 13px; transition: transform .18s; }
+.who-select-btn.open .who-select-ar { transform: rotate(180deg); }
+.who-select-menu { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 9999; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 16px 40px rgba(23,26,31,.16); max-height: min(460px, calc(100vh - 320px)); overflow: auto; padding: 6px; opacity: 0; transform: translateY(-6px) scale(.98); pointer-events: none; transition: all .18s; }
+.who-select-menu.show { opacity: 1; transform: none; pointer-events: auto; }
+.who-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: none; background: none; cursor: pointer; border-radius: 10px; text-align: left; font-size: 14px; color: var(--txt); }
+.who-opt:hover { background: var(--pri-soft); }
+.who-opt + .who-opt { margin-top: 2px; }
+.who-opt .av { width: 36px; height: 36px; font-size: 15px; }
+.who-opt-nm { font-weight: 600; }
+.who-opt-role { font-size: 11px; color: var(--mut); }
+.who-opt-todo { margin-left: auto; font-size: 12px; color: var(--mut); white-space: nowrap; }
+
+/* 项目使用介绍 */
+.gate-intro { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 20px 22px; position: relative; z-index: 1; }
+.intro-block + .intro-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+.intro-label { font-size: 13px; font-weight: 700; color: var(--pri); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.intro-label::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--pri); flex: none; }
+.intro-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.intro-item { border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px 14px; background: var(--wait-soft); }
+.intro-item b { display: block; font-size: 13px; font-weight: 700; color: var(--txt); }
+.intro-item span { display: block; font-size: 12px; color: var(--mut); margin-top: 3px; line-height: 1.55; }
+.intro-roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.intro-role { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 8px; text-align: center; background: var(--wait-soft); }
+.intro-role b { display: block; font-size: 13px; }
+.intro-role span { display: block; font-size: 11px; color: var(--mut); margin-top: 3px; line-height: 1.4; }
+.steps { list-style: none; counter-reset: step; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+.steps li + li { border-top: 1px solid var(--line-soft); }
+.steps li::before { counter-increment: step; content: counter(step); flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--pri-soft); color: var(--pri); font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+.steps b { font-size: 13px; }
+.steps p { font-size: 12px; color: var(--mut); margin-top: 2px; line-height: 1.5; }
+.preq { list-style: none; }
+.preq li { font-size: 12px; color: var(--txt3); padding: 5px 0 5px 18px; position: relative; line-height: 1.5; }
+.preq li::before { content: ''; position: absolute; left: 2px; top: 12px; width: 6px; height: 6px; border-radius: 50%; background: var(--wn); }
+
+/* 公司地址（isolation 把地图内部层级关在容器内，避免遮挡弹层） */
+.gate-addr { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; text-align: left; isolation: isolate; position: relative; z-index: 1; }
+.addr-hd { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; }
+.addr-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--pri-soft); color: var(--pri); display: flex; align-items: center; justify-content: center; flex: none; }
+.addr-info { flex: 1; min-width: 0; }
+.addr-title { font-size: 15px; font-weight: 700; }
+.addr-name { font-size: 13px; color: var(--txt2); font-weight: 600; margin-top: 2px; }
+.addr-line { font-size: 12px; color: var(--mut); margin-top: 3px; line-height: 1.55; }
+.addr-nav { flex: none; }
+.addr-map { height: 280px; background: var(--line-soft); position: relative; }
+.addr-map-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--mut); font-size: 13px; padding: 16px; text-align: center; }
+@media (max-width: 560px) { .addr-map { height: 220px; } }
+
+/* 响应式 */
+@media (max-width: 640px) {
+  .intro-grid { grid-template-columns: 1fr; }
+  .intro-roles { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .gate { padding: 32px 16px 48px; }
+  .gate-in > * + * { margin-top: 18px; }
+  .gate-intro { padding: 16px 14px; }
+}
+
+.gate-foot { text-align: center; font-size: 12px; color: var(--mut2); }
 </style>
 </head>
 <body>
 
-<header class="topbar">
+<div class="gate" id="gate" hidden>
+  <div class="gate-in">
+    <div class="gate-brand">
+      <div class="gate-logo"><img src="assets/logo-app.png" alt="松宝模具部" /></div>
+      <div class="gate-title">松宝模具部</div>
+      <div class="gate-sub">模号进度协同平台</div>
+    </div>
+
+    <div class="gate-pick">
+      <div class="gate-pick-label">选择身份进入工作台</div>
+      <div class="who-select" id="whoSelect">
+        <button type="button" class="who-select-btn" id="whoSelectBtn">
+          <span class="who-select-placeholder">请选择你的身份</span>
+          <span class="who-select-ar">▾</span>
+        </button>
+        <div class="who-select-menu" id="whoSelectMenu"></div>
+      </div>
+    </div>
+
+    <section class="gate-intro">
+      <div class="gate-sec-hd">项目使用介绍</div>
+      <div class="intro-block">
+        <div class="intro-label">主要功能</div>
+        <div class="intro-grid">
+          <div class="intro-item"><b>模号建档归档</b><span>主管一键新建模号，登记部件、产品、材料、穴数、类型、模胚与开工日期。</span></div>
+          <div class="intro-item"><b>六段流程协同</b><span>开工确认 → 设计 → 报价定外发 → 加工 → 齐套装配 → 交付，自动汇总完成率。</span></div>
+          <div class="intro-item"><b>供应外发登记</b><span>采购/文员登记模胚、热流道、零件的外发与回厂，供应商名录统一管理。</span></div>
+          <div class="intro-item"><b>云端实时同步</b><span>多人多端协同，数据存云端，改完即同步，进度看板实时更新。</span></div>
+        </div>
+      </div>
+      <div class="intro-block">
+        <div class="intro-label">角色分工</div>
+        <div class="intro-roles">
+          <div class="intro-role"><b>模具主管</b><span>建号 · 齐套装配跟踪</span></div>
+          <div class="intro-role"><b>设计</b><span>开工确认 · 图纸 · 外发</span></div>
+          <div class="intro-role"><b>采购/文员</b><span>报价 · 模胚/热流道/零件登记</span></div>
+          <div class="intro-role"><b>钳工</b><span>七道工序进度 · 流转</span></div>
+        </div>
+      </div>
+      <div class="intro-block">
+        <div class="intro-label">使用步骤</div>
+        <ol class="steps">
+          <li><div><b>选择身份进入工作台</b><p>首页下拉选择自己的岗位身份，系统自动跳转到对应工作台。</p></div></li>
+          <li><div><b>主管新建模号</b><p>登记部件名称、产品编号（必填）、材料、穴数、类型、模胚与开工日期。</p></div></li>
+          <li><div><b>设计推进图纸</b><p>确认开工 → 推进设计图纸 → 整套设计完成或外发。</p></div></li>
+          <li><div><b>采购/文员定外发</b><p>确认报价与外发工序，登记模胚、热流道、零件的外发与回厂状态。</p></div></li>
+          <li><div><b>钳工推进工序</b><p>按七道工序更新进度、标记阻塞或流转下一道。</p></div></li>
+          <li><div><b>齐套装配交付</b><p>零件回齐后装配完成，进度自动汇总到看板。</p></div></li>
+        </ol>
+      </div>
+      <div class="intro-block">
+        <div class="intro-label">前提条件</div>
+        <ul class="preq">
+          <li>需联网使用，数据云端协同、多设备自动同步。</li>
+          <li>各角色需选对身份，不同岗位可见与可操作的范围不同（权限隔离）。</li>
+          <li>新建模号时「部件名称」「产品编号」为必填项。</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="gate-addr">
+      <div class="addr-hd">
+        <div class="addr-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="currentColor"/><circle cx="12" cy="9" r="2.5" fill="#fff"/></svg></div>
+        <div class="addr-info">
+          <div class="addr-title">公司地址</div>
+          <div class="addr-name">松宝模具部</div>
+          <div class="addr-line">广东省东莞市茶山镇京山第三工业区四路五号1栋</div>
+        </div>
+        <a class="btn btn-line btn-sm addr-nav" href="https://uri.amap.com/navigation?to=113.840864,23.084562,松宝模具部&mode=car&coordinate=gaode" target="_blank" rel="noopener">导航 ›</a>
+      </div>
+      <div class="addr-map" id="addrMap"></div>
+    </div>
+
+    <div class="gate-foot">数据云端协同 · 免费部署 · 选择身份后自动进入工作台</div>
+  </div>
+</div>
+
+<header class="topbar" id="topbar">
   <div class="topbar-in">
     <div class="brand">
       <div class="brand-tile"><img src="assets/logo-mark.png" alt="" /></div>
-      <div class="brand-txt"><b>松宝工模部</b><span>模号进度协同</span></div>
+      <div class="brand-txt"><b>松宝模具部</b><span>模号进度协同</span></div>
     </div>
     <nav class="tabs" id="tabs">
       <button class="tab on" data-view="workbench">工作台</button>
@@ -365,6 +533,16 @@ button { font-family: inherit; }
 <div class="foot" id="foot"></div>
 
 <script src="js/bundle.js"></script>
+<script>
+  /* 高德地图配置：申请 key 与安全密钥后，替换下面两个占位符即可显示真实地图。
+     - key：高德开放平台 → 控制台 → 应用管理 → 新建应用 → 添加「Web端(JS API)」key
+     - securityJsCode：同处申请的「安全密钥」（2021-12-02 之后申请的 key 必填）
+     未配置时，首页地图自动降级为静态地址卡（含公司名/地址/导航按钮），不影响其它功能。 */
+  window.AMAP_CONFIG = {
+    key: '7947f990b201396e729fb2c42ee143bf',
+    securityJsCode: 'cba280c00722b8d3adc1c3b3501f3bf3'
+  };
+</script>
 <script src="js/app.js"></script>
 </body>
 </html>
