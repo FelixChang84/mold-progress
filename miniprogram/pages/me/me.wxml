@@ -13,6 +13,36 @@
     </picker>
   </view>
 
+  <!-- 协同账号：供应商维护等需要确认"是谁"的操作靠它鉴权 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">协同账号</view>
+      <view class="cl-st {{online.logged ? '' : 'off'}}">{{online.logged ? '已登录' : '未登录'}}</view>
+    </view>
+    <view wx:if="{{online.logged}}">
+      <view class="pm-row">
+        <view class="pm-k">登录人</view>
+        <view class="pm-v">{{online.name}} · {{online.grpTxt}}</view>
+      </view>
+      <view class="pm-row">
+        <view class="pm-k">供应商维护</view>
+        <view class="pm-v">{{online.editor ? '可新增 / 修改 / 删除' : '只读（仅主管 / 设计 / 采购可维护）'}}</view>
+      </view>
+      <view class="cl-ops">
+        <view class="cl-btn" bindtap="goLogin">换个账号登录</view>
+        <view class="cl-btn" bindtap="onLogout">退出登录</view>
+      </view>
+    </view>
+    <view wx:else>
+      <view class="cl-tip">
+        登录后可用本人在网页端开通的账号维护供应商名录；修改与删除需要再次输入本人密码，并自动同步到 GitHub 仓库。
+      </view>
+      <view class="cl-ops">
+        <view class="cl-btn" bindtap="goLogin">登录协同账号</view>
+      </view>
+    </view>
+  </view>
+
   <!-- 本机存档：无云端账号，数据只在这台手机 -->
   <view class="card">
     <view class="card-hd">
@@ -143,7 +173,7 @@
     <view class="divider"></view>
     <view class="row-between" bindtap="goSuppliers">
       <view class="h3">供应商名录</view>
-      <view class="tiny">采购 / 文员维护 ›</view>
+      <view class="tiny">主管 / 设计 / 采购维护 ›</view>
     </view>
     <view class="divider"></view>
     <view class="row-between" bindtap="goTeam">

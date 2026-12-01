@@ -955,6 +955,36 @@ function toggleSupplier(id) {
   return { ok: true, on: hit.on };
 }
 
+/* 用云端名录覆盖本地镜像
+ *
+ * 供应商只有一份事实来源（服务端 D1）：小程序改删都走 /api/supplier/op，
+ * 成功后把返回的全量名录写回本地，只作为离线展示与"录入时下拉"的缓存。
+ * 这样不会再出现"手机上改的和网页上不一样"的两套数据。
+ */
+function applyCloudSups(list) {
+  if (!Array.isArray(list)) return { ok: false, n: 0 };
+  var s = state();
+  s.sups = list.map(function (x) {
+    var cat = x.cat || 'other';
+    return {
+      id: x.id,
+      name: x.name,
+      short: x.short || String(x.name || '').slice(0, 4),
+      cat: cat,
+      catName: x.catName || seed.CAT_NAME[cat] || '其他外协',
+      contact: x.contact || '',
+      phone: x.phone || '',
+      email: x.email || '',
+      addr: x.addr || '',
+      lead: Number(x.lead) || 0,
+      on: x.on !== false
+    };
+  });
+  s.supVer = SUP_VER;
+  commit(s);
+  return { ok: true, n: s.sups.length };
+}
+
 /* ---------------- 外发分派（采购登记：模胚 / 热流道 / 零件 / 工序） ---------------- */
 
 function agOf(no) {
@@ -2369,6 +2399,7 @@ module.exports = {
   supById: supById,
   addSupplier: addSupplier,
   toggleSupplier: toggleSupplier,
+  applyCloudSups: applyCloudSups,
   // 外发分派
   assignOf: assignOf,
   setAssign: setAssign,

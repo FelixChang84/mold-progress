@@ -1,0 +1,43 @@
+<view class="wrap">
+
+  <brand tag="登录" />
+
+  <view class="card" wx:if="{{me}}">
+    <view class="card-hd">
+      <view class="card-ttl">当前已登录</view>
+      <view class="card-sub">凭证 7 天有效</view>
+    </view>
+    <view class="me-line">{{meTxt}}</view>
+    <view class="btn btn-line" style="margin-top:20rpx" bindtap="onLogout">退出登录</view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">{{me ? '换个账号登录' : '登录协同账号'}}</view>
+      <view class="card-sub">账号由主管在网页端开通</view>
+    </view>
+
+    <view class="fr">
+      <view class="fl">身份</view>
+      <picker mode="selector" range="{{names}}" value="{{idx}}" bindchange="onPick" disabled="{{!names.length}}">
+        <view class="fi pick">{{names.length ? names[idx] : '暂无可用账号'}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+
+    <view class="fr">
+      <view class="fl">密码</view>
+      <input class="fi" password="{{true}}" placeholder="请输入本人登录密码" value="{{pwd}}" bindinput="onPwd" confirm-type="done" bindconfirm="onLogin" />
+    </view>
+
+    <view class="err" wx:if="{{err}}">{{err}}</view>
+
+    <view class="btn btn-pri {{busy ? 'is-busy' : ''}}" style="margin-top:24rpx" bindtap="onLogin">
+      {{busy ? '登录中…' : '登录'}}
+    </view>
+  </view>
+
+  <view class="tips">
+    登录后可维护供应商名录，改删需要再次输入本人密码；连续输错 5 次锁定 15 分钟，与网页端共用同一套账号。
+  </view>
+
+</view>

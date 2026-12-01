@@ -1,18 +1,31 @@
 <view class="wrap">
 
-  <brand />
+  <brand tag="供应" />
 
   <view class="shd">
     <view class="row-between">
       <view>
         <view class="h1">供应商名录</view>
-        <view class="muted">{{total}} 家 · 停用 {{off}} 家 · 录入时按类别下拉</view>
+        <view class="muted">{{total}} 家 · 停用 {{off}} 家 · {{online ? '云端实时' : '本机缓存'}}</view>
       </view>
-      <view class="add-btn" bindtap="onToggleAdd">{{adding ? '收起' : '+ 新增'}}</view>
+      <view wx:if="{{editor}}" class="add-btn" bindtap="onToggleAdd">{{adding ? '收起' : '+ 新增'}}</view>
+      <view wx:elif="{{!me}}" class="add-btn" bindtap="goLogin">登录</view>
     </view>
-    <view wx:if="{{permHint}}" class="phint">{{permHint}}维护</view>
+
+    <view wx:if="{{me}}" class="who">
+      <text class="who-nm">{{meTxt}}</text>
+      <text class="who-tag {{editor ? 'ok' : ''}}">{{editor ? '可维护' : '只读'}}</text>
+    </view>
+
+    <view wx:if="{{notice}}" class="notice" bindtap="onNoticeTap">{{notice}}</view>
+
+    <view wx:if="{{syncTxt}}" class="sync {{syncBad ? 'bad' : ''}}">
+      <text class="sync-txt">{{syncTxt}}</text>
+      <text wx:if="{{canRetry}}" class="sync-act" bindtap="onRetrySync">重试</text>
+    </view>
   </view>
 
+  <!-- 新增 -->
   <view class="card" wx:if="{{adding}}">
     <view class="fr">
       <view class="fl">名称<text class="req">*</text></view>
@@ -34,7 +47,7 @@
     </view>
     <view class="fr">
       <view class="fl">邮件</view>
-      <input class="fi" type="text" placeholder="选填，如 name@example.com" value="{{form.email}}" data-f="email" bindinput="onInput" />
+      <input class="fi" placeholder="选填，如 name@example.com" value="{{form.email}}" data-f="email" bindinput="onInput" />
     </view>
     <view class="fr">
       <view class="fl">地址</view>
@@ -44,7 +57,8 @@
       <view class="fl">交期天数</view>
       <input class="fi" type="number" placeholder="如 25" value="{{form.lead}}" data-f="lead" bindinput="onInput" />
     </view>
-    <view class="btn btn-pri" style="margin-top:20rpx" bindtap="onAdd">添加到名录</view>
+    <view class="btn btn-pri {{busy ? 'dim' : ''}}" style="margin-top:20rpx" bindtap="onAdd">添加到名录</view>
+    <view class="hint">新增不需要密码；修改与删除需要本人登录密码。</view>
   </view>
 
   <scroll-view class="chips" scroll-x="{{true}}" show-scrollbar="{{false}}">
@@ -73,10 +87,95 @@
         <view class="tiny" wx:if="{{item.email}}">邮件 {{item.email}}</view>
         <view class="tiny" wx:if="{{item.addr}}">地址 {{item.addr}}</view>
       </view>
-      <view class="s-act" data-id="{{item.id}}" data-on="{{item.on}}" bindtap="onToggle">{{item.on ? '停用' : '启用'}}</view>
+      <view class="s-ops" wx:if="{{editor}}">
+        <view class="s-act" data-id="{{item.id}}" bindtap="onEdit">编辑</view>
+        <view class="s-act danger" data-id="{{item.id}}" bindtap="onDel">删除</view>
+      </view>
     </view>
   </view>
 
-  <view class="tips">停用后不再出现在录入下拉里，历史记录不受影响。</view>
+  <view class="tips">
+    供应商名录只有一份（服务端），改删会同步到 GitHub 仓库快照 data/suppliers.json。
+    默认名录与自建名录同规则，都可删除。
+  </view>
+
+  <!-- 编辑弹层 -->
+  <view class="mask" wx:if="{{edit.show}}" bindtap="onEditClose"></view>
+  <view class="sheet" wx:if="{{edit.show}}">
+    <view class="sheet-hd">
+      <view class="sheet-ttl">编辑供应商</view>
+      <view class="sheet-x" bindtap="onEditClose">关闭</view>
+    </view>
+    <scroll-view class="sheet-bd" scroll-y="{{true}}">
+      <view class="fr">
+        <view class="fl">名称<text class="req">*</text></view>
+        <input class="fi" value="{{edit.name}}" data-f="name" bindinput="onEditInput" />
+      </view>
+      <view class="fr">
+        <view class="fl">类别</view>
+        <picker mode="selector" range="{{catNames}}" value="{{edit.catIdx}}" bindchange="onEditPickCat">
+          <view class="fi pick">{{catNames[edit.catIdx]}}<text class="ar">›</text></view>
+        </picker>
+      </view>
+      <view class="fr">
+        <view class="fl">联系人</view>
+        <input class="fi" placeholder="选填" value="{{edit.contact}}" data-f="contact" bindinput="onEditInput" />
+      </view>
+      <view class="fr">
+        <view class="fl">电话</view>
+        <input class="fi" placeholder="选填" value="{{edit.phone}}" data-f="phone" bindinput="onEditInput" />
+      </view>
+      <view class="fr">
+        <view class="fl">邮件</view>
+        <input class="fi" placeholder="选填" value="{{edit.email}}" data-f="email" bindinput="onEditInput" />
+      </view>
+      <view class="fr">
+        <view class="fl">地址</view>
+        <input class="fi" placeholder="选填" value="{{edit.addr}}" data-f="addr" bindinput="onEditInput" />
+      </view>
+      <view class="fr">
+        <view class="fl">交期天数</view>
+        <input class="fi" type="number" value="{{edit.lead}}" data-f="lead" bindinput="onEditInput" />
+      </view>
+      <view class="fr">
+        <view class="fl">状态</view>
+        <view class="sw {{edit.on ? 'on' : ''}}" bindtap="onEditToggleOn">{{edit.on ? '合作中' : '已停用'}}</view>
+      </view>
+
+      <view class="pwd-box">
+        <view class="pwd-lbl">本人登录密码<text class="req">*</text></view>
+        <input class="pwd-in" password="{{true}}" placeholder="操作人：{{meTxt}}" value="{{edit.pwd}}" data-f="pwd" bindinput="onEditInput" />
+        <view class="pwd-tip">需要验证是你本人操作，用登录时的密码即可，不会存到本地。</view>
+      </view>
+
+      <view class="ferr" wx:if="{{edit.err}}">{{edit.err}}</view>
+    </scroll-view>
+    <view class="sheet-ft">
+      <view class="btn btn-line" bindtap="onEditClose">取消</view>
+      <view class="btn btn-pri {{busy ? 'dim' : ''}}" bindtap="onEditSubmit">{{busy ? '提交中…' : '保存并同步'}}</view>
+    </view>
+  </view>
+
+  <!-- 删除弹层 -->
+  <view class="mask" wx:if="{{del.show}}" bindtap="onDelClose"></view>
+  <view class="sheet" wx:if="{{del.show}}">
+    <view class="sheet-hd">
+      <view class="sheet-ttl">删除供应商</view>
+      <view class="sheet-x" bindtap="onDelClose">关闭</view>
+    </view>
+    <view class="sheet-bd">
+      <view class="del-nm">{{del.name}}</view>
+      <view class="del-tip">从名录中彻底移除，并同步更新 GitHub 仓库快照。历史加工记录里已引用的名称保留不变。</view>
+      <view class="pwd-box">
+        <view class="pwd-lbl">本人登录密码<text class="req">*</text></view>
+        <input class="pwd-in" password="{{true}}" placeholder="操作人：{{meTxt}}" value="{{del.pwd}}" bindinput="onDelInput" />
+      </view>
+      <view class="ferr" wx:if="{{del.err}}">{{del.err}}</view>
+    </view>
+    <view class="sheet-ft">
+      <view class="btn btn-line" bindtap="onDelClose">取消</view>
+      <view class="btn btn-danger {{busy ? 'dim' : ''}}" bindtap="onDelSubmit">{{busy ? '提交中…' : '确认删除'}}</view>
+    </view>
+  </view>
 
 </view>

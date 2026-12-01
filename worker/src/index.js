@@ -25,6 +25,9 @@
  *   GET  /api/health          公开，健康检查
  *   GET  /api/roster          公开，仅 uid + 姓名 + 岗位（供首页身份下拉）
  *   POST /api/login           公开，{ uid, pwd } → 下发会话 cookie
+ *   POST /api/mp/login        公开（来源限 servicewechat.com），同一套账号，
+ *                             { uid, pwd } → 响应体返回 { sid, csrf, uid, name, grp }，
+ *                             供小程序用 Authorization: Bearer <sid> 调后续接口
  *   POST /api/logout          需会话，吊销当前会话并清 cookie
  *   GET  /api/whoami          需会话，返回当前身份
  *   GET  /api/state           需会话
@@ -163,13 +166,26 @@ function cookieStr(name, value, maxAge, httpOnly, secure) {
 /* ---------------- 会话 ---------------- */
 
 /**
- * 从 cookie 读 sid，回库取会话 + 账号状态。
+ * 原生客户端（微信小程序）没有浏览器的 Cookie 罐，靠手动存 set-cookie 既不可靠
+ * 也会被证书/平台策略拦。这里允许它用 Authorization: Bearer <sid> 传同一张会话。
+ * sid 仍来自 sessions 表，所以登出 / 改密 / 停用账号的吊销效果与网页完全一致。
+ */
+function bearerSid(request) {
+  const h = String(request.headers.get('Authorization') || '').trim();
+  const m = /^Bearer\s+([A-Za-z0-9_\-+/=]{20,200})$/.exec(h);
+  return m ? m[1] : '';
+}
+
+/**
+ * 从 cookie（或 Bearer 头）读 sid，回库取会话 + 账号状态。
  * 账号被停用或会话过期都会顺手删掉，避免脏数据堆积。
+ * 返回行的 via 表示凭证来源：cookie = 浏览器，bearer = 原生客户端。
  */
 async function loadSession(env, request, isHttps) {
   const names = cookieNames(isHttps);
   const cookies = parseCookies(request.headers.get('Cookie'));
-  const sid = cookies[names.sid];
+  const fromCookie = !!cookies[names.sid];
+  const sid = fromCookie ? cookies[names.sid] : bearerSid(request);
   if (!sid || sid.length < 20) return null;
 
   const row = await env.DB.prepare(
@@ -183,6 +199,7 @@ async function loadSession(env, request, isHttps) {
     await env.DB.prepare('DELETE FROM sessions WHERE sid = ?').bind(sid).run();
     return null;
   }
+  row.via = fromCookie ? 'cookie' : 'bearer';
   return row;
 }
 
@@ -217,6 +234,11 @@ function csrfCheck(request, sess) {
   const m = request.method;
   if (m === 'GET' || m === 'HEAD' || m === 'OPTIONS') return null;
 
+  /* Bearer 凭证（小程序）不依赖浏览器自动带凭证，CSRF 的攻击前提不成立：
+   * 攻击者页面无法把 Authorization 头附加到受害人的请求上，也读不到响应。
+   * 这里放行，其余角色 / 密码 / 版本校验一个都不少。 */
+  if (sess && sess.via === 'bearer') return null;
+
   // 1) 现代浏览器对同源 fetch 标 same-origin，跨站标 cross-site；浏览器不允许页面伪造此头
   const sfs = (request.headers.get('Sec-Fetch-Site') || '').toLowerCase();
   if (sfs && sfs !== 'same-origin' && sfs !== 'none') {
@@ -245,6 +267,77 @@ function csrfCheck(request, sess) {
     if (!safeEqual(t, sess.csrf)) return 'CSRF 校验失败，请刷新页面';
   }
   return null;
+}
+
+/* ---------------- 登录 ---------------- */
+
+/**
+ * 账号密码 → 服务端会话。网页与小程序共用这一套判定，
+ * 区别只在凭证怎么发给客户端：网页走 Cookie，小程序走 Bearer。
+ * ok:false 时 body 可原样回给客户端；ok:true 时带 sid / csrf 供调用方下发。
+ */
+async function createSession(env, request, uidRaw, pwdRaw) {
+  const uid = String(uidRaw || '').trim();
+  const pwd = String(pwdRaw || '');
+  if (!uid || !pwd) return { ok: false, status: 400, body: { ok: false, error: '请输入身份与密码' } };
+
+  const acc = await findAccount(env, uid);
+  // 账号不存在也走一次哈希，避免用响应时间探测账号是否存在
+  if (!acc) {
+    await hashPwd(pwd, randB64u(16), PBKDF2_ITER);
+    return { ok: false, status: 401, body: { ok: false, error: '密码不正确' } };
+  }
+  if (acc.active !== 1) return { ok: false, status: 403, body: { ok: false, error: '该账号已停用' } };
+
+  const nowMs = Date.now();
+  if (acc.lock_until && Number(acc.lock_until) > nowMs) {
+    const left = Math.ceil((Number(acc.lock_until) - nowMs) / 60000);
+    return { ok: false, status: 429, body: { ok: false, error: `密码错误次数过多，请 ${left} 分钟后再试` } };
+  }
+
+  const got = await hashPwd(pwd, acc.salt, acc.iter || PBKDF2_ITER);
+  if (!safeEqual(got, acc.pwd_hash)) {
+    const fails = (acc.fail_count || 0) + 1;
+    const lockUntil = fails >= MAX_FAIL ? nowMs + LOCK_MS : 0;
+    await env.DB.prepare('UPDATE accounts SET fail_count = ?, lock_until = ? WHERE uid = ?')
+      .bind(lockUntil ? 0 : fails, lockUntil, uid).run();
+    const msg = lockUntil
+      ? `密码连续错误 ${MAX_FAIL} 次，账号锁定 15 分钟`
+      : `密码不正确（还可尝试 ${MAX_FAIL - fails} 次）`;
+    return { ok: false, status: 401, body: { ok: false, error: msg, remain: Math.max(0, MAX_FAIL - fails) } };
+  }
+
+  if (acc.fail_count || acc.lock_until) {
+    await env.DB.prepare('UPDATE accounts SET fail_count = 0, lock_until = 0 WHERE uid = ?').bind(uid).run();
+  }
+
+  /* 签发会话：sid 与会话内容全部在服务端，客户端手里只有一个随机串 */
+  const now = Math.floor(Date.now() / 1000);
+  const sid = randB64u(32);
+  const csrf = randB64u(32);
+  const exp = now + SESSION_TTL;
+  const ua = String(request.headers.get('User-Agent') || '').slice(0, 120);
+
+  await env.DB.prepare(
+    'INSERT INTO sessions (sid, uid, csrf, iat, last, exp, ua) VALUES (?,?,?,?,?,?,?)'
+  ).bind(sid, uid, csrf, now, now, exp, ua).run();
+
+  return {
+    ok: true, status: 200, sid, csrf, exp, uid: acc.uid,
+    body: { ok: true, uid: acc.uid, name: acc.name, grp: acc.grp, csrf: csrf, exp: exp }
+  };
+}
+
+/** 登录后顺手清理：过期会话 + 该用户超出上限的旧会话（按活跃时间留最新的） */
+async function gcSessions(env, uid) {
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(now).run();
+    await env.DB.prepare(
+      'DELETE FROM sessions WHERE uid = ? AND sid NOT IN (' +
+      'SELECT sid FROM sessions WHERE uid = ? ORDER BY last DESC LIMIT ?)'
+    ).bind(uid, uid, MAX_SESSIONS_PER_USER).run();
+  } catch (e) { /* 清理失败不影响登录 */ }
 }
 
 /* ---------------- 业务权限守卫 ---------------- */
@@ -790,73 +883,35 @@ export default {
         const blocked = csrfCheck(request, null);
         if (blocked) return reply({ ok: false, error: blocked }, 403);
 
-        const uid = String(body.uid || '').trim();
-        const pwd = String(body.pwd || '');
-        if (!uid || !pwd) return reply({ ok: false, error: '请输入身份与密码' }, 400);
+        const r = await createSession(env, request, body.uid, body.pwd);
+        if (!r.ok) return reply(r.body, r.status);
 
-        const acc = await findAccount(env, uid);
-        // 账号不存在也走一次哈希，避免用响应时间探测账号是否存在
-        if (!acc) {
-          await hashPwd(pwd, randB64u(16), PBKDF2_ITER);
-          return reply({ ok: false, error: '密码不正确' }, 401);
+        ctx.waitUntil(gcSessions(env, r.uid));
+        jar.push(cookieStr(names.sid, r.sid, SESSION_TTL, true, isHttps));
+        jar.push(cookieStr(names.csrf, r.csrf, SESSION_TTL, false, isHttps));
+        return reply(r.body, 200);
+      }
+
+      /* ---- 小程序登录：同一套账号与判定，凭证改为 Bearer 下发 ----
+       * 微信小程序的请求来源域是 servicewechat.com，不是网页白名单里的域，
+       * 所以这里单独放宽来源校验；但来自其他 Origin 的请求仍然拒绝，
+       * 避免有人用网页跨域把用户登进自己的账号。
+       */
+      if (method === 'POST' && path === '/api/mp/login') {
+        let body;
+        try { body = await request.json(); } catch (e) {
+          return reply({ ok: false, error: '请求格式错误' }, 400);
         }
-        if (acc.active !== 1) return reply({ ok: false, error: '该账号已停用' }, 403);
-
-        const nowMs = Date.now();
-        if (acc.lock_until && Number(acc.lock_until) > nowMs) {
-          const left = Math.ceil((Number(acc.lock_until) - nowMs) / 60000);
-          return reply({ ok: false, error: `密码错误次数过多，请 ${left} 分钟后再试` }, 429);
-        }
-
-        const got = await hashPwd(pwd, acc.salt, acc.iter || PBKDF2_ITER);
-        if (!safeEqual(got, acc.pwd_hash)) {
-          const fails = (acc.fail_count || 0) + 1;
-          const lockUntil = fails >= MAX_FAIL ? nowMs + LOCK_MS : 0;
-          await env.DB.prepare('UPDATE accounts SET fail_count = ?, lock_until = ? WHERE uid = ?')
-            .bind(lockUntil ? 0 : fails, lockUntil, uid).run();
-          const msg = lockUntil
-            ? `密码连续错误 ${MAX_FAIL} 次，账号锁定 15 分钟`
-            : `密码不正确（还可尝试 ${MAX_FAIL - fails} 次）`;
-          return reply({ ok: false, error: msg, remain: Math.max(0, MAX_FAIL - fails) }, 401);
+        const o = String(request.headers.get('Origin') || '');
+        if (o && !isAllowedOrigin(o) && !/^https:\/\/servicewechat\.com$/.test(o)) {
+          return reply({ ok: false, error: '请求来源不被允许' }, 403);
         }
 
-        if (acc.fail_count || acc.lock_until) {
-          await env.DB.prepare('UPDATE accounts SET fail_count = 0, lock_until = 0 WHERE uid = ?').bind(uid).run();
-        }
+        const r = await createSession(env, request, body.uid, body.pwd);
+        if (!r.ok) return reply(r.body, r.status);
 
-        /* 签发会话：sid 与会话内容全部在服务端，cookie 里只有随机串 */
-        const now = Math.floor(Date.now() / 1000);
-        const sid = randB64u(32);
-        const csrf = randB64u(32);
-        const exp = now + SESSION_TTL;
-        const ua = String(request.headers.get('User-Agent') || '').slice(0, 120);
-
-        await env.DB.prepare(
-          'INSERT INTO sessions (sid, uid, csrf, iat, last, exp, ua) VALUES (?,?,?,?,?,?,?)'
-        ).bind(sid, uid, csrf, now, now, exp, ua).run();
-
-        // 顺手清理：过期会话 + 该用户超出上限的旧会话（按活跃时间留最新的）
-        ctx.waitUntil((async () => {
-          try {
-            await env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(now).run();
-            await env.DB.prepare(
-              'DELETE FROM sessions WHERE uid = ? AND sid NOT IN (' +
-              'SELECT sid FROM sessions WHERE uid = ? ORDER BY last DESC LIMIT ?)'
-            ).bind(uid, uid, MAX_SESSIONS_PER_USER).run();
-          } catch (e) { /* 清理失败不影响登录 */ }
-        })());
-
-        jar.push(cookieStr(names.sid, sid, SESSION_TTL, true, isHttps));
-        jar.push(cookieStr(names.csrf, csrf, SESSION_TTL, false, isHttps));
-
-        return reply({
-          ok: true,
-          uid: acc.uid,
-          name: acc.name,
-          grp: acc.grp,
-          csrf: csrf,          // 同时回给前端一份，省一次读 cookie
-          exp: exp,
-        }, 200);
+        ctx.waitUntil(gcSessions(env, r.uid));
+        return reply(Object.assign({}, r.body, { sid: r.sid, via: 'mp' }), 200);
       }
 
       /* ---- 以下全部需要有效会话 ---- */

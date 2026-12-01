@@ -9,7 +9,8 @@
     "pages/suppliers/suppliers",
     "pages/team/team",
     "pages/revision/revision",
-    "pages/me/me"
+    "pages/me/me",
+    "pages/login/login"
   ],
   "window": {
     "navigationBarTitleText": "松宝工模部",

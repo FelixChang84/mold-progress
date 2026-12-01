@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "登录协同账号",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

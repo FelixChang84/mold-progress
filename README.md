@@ -30,6 +30,16 @@
   失败不阻断业务、可点页面状态条「重试」。
 - 工作台左上角品牌区可点，点一下回到首页重新选身份；首页左上角有「← 返回工作台」。
 
+### 小程序端同步了同一套规则
+
+- 小程序（`miniprogram/`）不再自己维护第二份名录：读 `GET /api/state`、改删走 `POST /api/supplier/op`，
+  与网页共用同一套角色判定、本人密码校验和 Git 仓库同步。
+- 凭证形式不同：小程序登录 `POST /api/mp/login` 拿 `sid`，之后用 `Authorization: Bearer <sid>`；
+  写请求不再需要 CSRF 头（Bearer 不会被浏览器自动附带），但角色 / 密码 / 版本校验一个不少。
+- 页面：供应 · 供应商名录（无权限只读、点编辑弹「无维护权限」）、我的 · 协同账号（登录 / 换号 / 退出）。
+- 部署前置：小程序后台需把 `https://jofuki.ccwu.cc` 加入 **request 合法域名**，真机才可用。
+- 细节见 [`docs/供应商权限与仓库同步.md`](docs/供应商权限与仓库同步.md) 的「小程序端」一节。
+
 ## 落地页
 
 `site/index.html` 为自包含静态页（logo 内嵌于 `site/assets/`），无外部依赖，可直接部署到任意静态托管（Cloudflare Pages / GitHub Pages / Netlify）。

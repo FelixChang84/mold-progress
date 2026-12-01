@@ -26,7 +26,77 @@
   border-radius: 6rpx;
 }
 
-/* 新增表单 */
+/* 当前身份 */
+.who {
+  display: flex;
+  align-items: center;
+  margin-top: 12rpx;
+}
+
+.who-nm {
+  font-size: 23rpx;
+  color: #4A5057;
+}
+
+.who-tag {
+  font-size: 20rpx;
+  color: #7A828C;
+  background: #F1F3F6;
+  border-radius: 6rpx;
+  padding: 2rpx 10rpx;
+  margin-left: 10rpx;
+}
+
+.who-tag.ok {
+  color: #1B5FBE;
+  background: #EAF1FB;
+}
+
+/* 提示条 */
+.notice {
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  color: #B5731A;
+  background: #FDF1E3;
+  border-radius: 10rpx;
+  padding: 12rpx 16rpx;
+  line-height: 1.6;
+}
+
+/* 仓库同步状态 */
+.sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+  font-size: 21rpx;
+  color: #1E7A4F;
+  background: #EAF6EF;
+  border-radius: 10rpx;
+  padding: 10rpx 16rpx;
+}
+
+.sync.bad {
+  color: #B5731A;
+  background: #FDF1E3;
+}
+
+.sync-txt {
+  flex: 1;
+  line-height: 1.5;
+}
+
+.sync-act {
+  flex: none;
+  margin-left: 14rpx;
+  color: #1B5FBE;
+  border: 1rpx solid #C8D8EE;
+  background: #FFFFFF;
+  border-radius: 8rpx;
+  padding: 4rpx 16rpx;
+}
+
+/* 新增 / 编辑表单 */
 .fr {
   display: flex;
   align-items: center;
@@ -60,6 +130,12 @@
 .ar {
   color: #B6BCC4;
   margin-left: 10rpx;
+}
+
+.hint {
+  margin-top: 12rpx;
+  font-size: 21rpx;
+  color: #9AA0A8;
 }
 
 /* 筛选 chips */
@@ -108,17 +184,176 @@
   font-weight: 400;
 }
 
+.s-ops {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: 12rpx;
+}
+
 .s-act {
   font-size: 22rpx;
-  color: #7A828C;
-  border: 1rpx solid #E1E5EA;
+  color: #1B5FBE;
+  border: 1rpx solid #D6E2F2;
+  background: #F7FAFE;
   border-radius: 8rpx;
-  padding: 6rpx 18rpx;
-  flex: none;
+  padding: 6rpx 16rpx;
+  margin-left: 10rpx;
+}
+
+.s-act.danger {
+  color: #C33B3B;
+  border-color: #F0D4D4;
+  background: #FDF7F7;
 }
 
 .tips {
   font-size: 21rpx;
   color: #9AA0A8;
   padding: 4rpx 8rpx;
+  line-height: 1.7;
+}
+
+/* ---------- 弹层 ---------- */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(17, 20, 24, 0.42);
+  z-index: 90;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 91;
+  background: #FFFFFF;
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 24rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -6rpx 30rpx rgba(23, 26, 31, 0.12);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14rpx;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.sheet-ttl {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.sheet-x {
+  font-size: 24rpx;
+  color: #7A828C;
+  padding: 6rpx 10rpx;
+}
+
+.sheet-bd {
+  flex: 1;
+  max-height: 62vh;
+  overflow: hidden;
+}
+
+.sheet-ft {
+  display: flex;
+  align-items: center;
+  padding-top: 18rpx;
+}
+
+.sheet-ft .btn {
+  flex: 1;
+  margin-left: 14rpx;
+}
+
+.sheet-ft .btn:first-child {
+  margin-left: 0;
+}
+
+.btn.dim {
+  opacity: 0.6;
+}
+
+.btn-danger {
+  background: #C33B3B;
+  color: #FFFFFF;
+  border: 1rpx solid #C33B3B;
+}
+
+/* 状态开关 */
+.sw {
+  font-size: 23rpx;
+  color: #7A828C;
+  background: #F1F3F6;
+  border-radius: 24rpx;
+  padding: 8rpx 22rpx;
+}
+
+.sw.on {
+  color: #1E7A4F;
+  background: #EAF6EF;
+}
+
+/* 密码块 */
+.pwd-box {
+  margin-top: 22rpx;
+  background: #F7F9FC;
+  border: 1rpx solid #E6EDF7;
+  border-radius: 14rpx;
+  padding: 18rpx;
+}
+
+.pwd-lbl {
+  font-size: 24rpx;
+  color: #1B5FBE;
+  font-weight: 600;
+}
+
+.pwd-in {
+  margin-top: 12rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #DDE5F0;
+  border-radius: 10rpx;
+  height: 76rpx;
+  padding: 0 18rpx;
+  font-size: 26rpx;
+}
+
+.pwd-tip {
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  color: #8E96A1;
+  line-height: 1.6;
+}
+
+.ferr {
+  margin-top: 16rpx;
+  font-size: 23rpx;
+  color: #C33B3B;
+  background: #FDEEEE;
+  border-radius: 8rpx;
+  padding: 12rpx 16rpx;
+}
+
+.del-nm {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-top: 18rpx;
+}
+
+.del-tip {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #7A828C;
+  line-height: 1.7;
 }

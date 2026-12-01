@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const guard = require('../../utils/guard.js');
+const api = require('../../utils/api.js');
 
 Page({
   data: {
@@ -12,7 +13,8 @@ Page({
     perm: { groupName: '', role: '', scope: '', scopeTxt: '', can: [], cannot: [] },
     quota: { used: 0, max: 8, left: 0 },
     members: 0,
-    onlyTodo: true
+    onlyTodo: true,
+    online: { logged: false, name: '', grpTxt: '', editor: false }
   },
 
   onLoad: function () {
@@ -74,7 +76,39 @@ Page({
       molds: molds,
       perm: store.myPerm(),
       quota: store.quota(),
-      members: list.length
+      members: list.length,
+      online: this.onlineInfo()
+    });
+  },
+
+  /* 云端登录态（供应商维护用）；只读展示，改动都走登录页 */
+  onlineInfo: function () {
+    var m = api.me();
+    if (!api.logged() || !m) return { logged: false, name: '', grpTxt: '', editor: false };
+    return {
+      logged: true,
+      name: m.name,
+      grpTxt: api.groupText(m.grp),
+      editor: api.isSupEditor()
+    };
+  },
+
+  goLogin: function () {
+    wx.navigateTo({ url: '/pages/login/login' });
+  },
+
+  onLogout: function () {
+    var that = this;
+    wx.showModal({
+      title: '退出协同账号',
+      content: '退出后供应商维护需要重新登录。本机进度数据不受影响。',
+      success: function (res) {
+        if (!res.confirm) return;
+        api.logout().then(function () {
+          that.refresh();
+          wx.showToast({ title: '已退出', icon: 'none' });
+        });
+      }
     });
   },
 
