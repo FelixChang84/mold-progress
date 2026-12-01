@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-01T08:42:53.940Z",
+  "updatedAt": "2026-12-01T08:45:25.781Z",
   "updatedBy": "唐明姚",
-  "action": "delete",
-  "target": "测试供应商-待删",
-  "count": 19,
+  "action": "add",
+  "target": "UI测试-供应商",
+  "count": 20,
   "suppliers": [
     {
       "id": "sp-base",
@@ -250,6 +250,19 @@
       "email": "",
       "addr": "",
       "lead": 6,
+      "on": true
+    },
+    {
+      "id": "sp-mx4gbzrsrqe",
+      "name": "UI测试-供应商",
+      "short": "UI测试",
+      "cat": "other",
+      "catName": "其他外协",
+      "contact": "",
+      "phone": "",
+      "email": "",
+      "addr": "",
+      "lead": 2,
       "on": true
     }
   ]
