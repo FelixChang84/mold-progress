@@ -1,0 +1,99 @@
+<view class="wrap">
+
+  <brand />
+
+  <view style="margin-bottom:20rpx">
+    <view class="h1">协作成员</view>
+    <view class="muted">{{quota.used}} / {{quota.max}} 人 · 各角色只改自己职责内的内容，只看数据范围内的模号</view>
+  </view>
+
+  <!-- 名额管理：数量可改，不写死在代码里 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">协作名额</view>
+      <view class="card-sub" bindtap="onQuota">调整名额 ›</view>
+    </view>
+    <view class="k">
+      <view class="ki">
+        <view class="kv num c-pri">{{quota.used}}</view>
+        <view class="kl">已用</view>
+      </view>
+      <view class="ki">
+        <view class="kv num">{{quota.max}}</view>
+        <view class="kl">上限</view>
+      </view>
+      <view class="ki">
+        <view class="kv num c-ok">{{quota.left}}</view>
+        <view class="kl">剩余</view>
+      </view>
+    </view>
+    <view class="divider"></view>
+    <view class="row-between">
+      <view class="tiny">名额上限可在 1~50 人之间随时调整，不能小于现有成员数</view>
+      <view class="cl-btn" bindtap="onAdd" wx:if="{{!full}}">添加成员</view>
+      <view class="cl-btn" bindtap="onQuota" wx:else>名额已满 · 扩容</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="row-between">
+      <view class="grow">
+        <view class="h3">允许同事在我开放的模具内操作</view>
+        <view class="tiny" style="margin-top:4rpx">
+          开启后，被邀请的同事只能改分配给自己的工序；改别人的一律拒绝，并写入流水。
+        </view>
+      </view>
+      <switch checked="{{open}}" bindchange="onOpen" color="#1765AD" style="transform:scale(0.85)" />
+    </view>
+    <view class="divider"></view>
+    <view class="row-between">
+      <view class="tiny">邀请码（同事在小程序「我的 → 加入协作」输入）</view>
+      <view class="code" bindtap="copyCode">{{code}}</view>
+    </view>
+  </view>
+
+  <view class="card" wx:for="{{members}}" wx:key="id">
+    <view class="row-between">
+      <view class="row">
+        <view class="av" style="background:{{item.color}}">{{item.initial}}</view>
+        <view style="margin-left:14rpx">
+          <view class="h3">{{item.name}}<text class="tiny" wx:if="{{item.builtin}}">  内置</text></view>
+          <view class="tiny">{{item.role}} · {{item.scope}}</view>
+        </view>
+      </view>
+      <view style="text-align:right">
+        <view class="tag {{item.levelCls}}">{{item.level}}</view>
+        <view class="tiny" style="margin-top:6rpx">{{item.todo}} 待办</view>
+        <view class="tiny c-er" wx:if="{{!item.builtin}}" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onRemove" style="margin-top:6rpx">移除</view>
+      </view>
+    </view>
+    <view class="canrow">
+      <text class="tiny">可改：</text>
+      <text class="tiny" style="color:#5C6066">{{item.can}}</text>
+    </view>
+  </view>
+
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">角色权限矩阵</view>
+      <view class="card-sub">改哪里 · 看多少</view>
+    </view>
+    <view class="mx" wx:for="{{matrix}}" wx:key="role" wx:for-item="m">
+      <view class="row-between">
+        <view class="h3">{{m.role}}</view>
+        <view class="tag {{m.cls}}">{{m.scope}}</view>
+      </view>
+      <view class="mx-who">{{m.who}}</view>
+      <view class="mx-can">{{m.can}}</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="h3" style="margin-bottom:8rpx">三条硬规则</view>
+    <view class="rule">1. 谁承接、谁录入。同事进来后流水记的是他本人，不是你。</view>
+    <view class="rule">2. 主管不能替班组报完工，只能「代录」，系统标红并分开记实际时间与录入时间。</view>
+    <view class="rule">3. 并发提交按版本号校验，冲突时提示谁改了哪一项，绝不静默覆盖。</view>
+  </view>
+
+</view>

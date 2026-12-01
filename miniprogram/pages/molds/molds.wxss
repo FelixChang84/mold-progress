@@ -1,0 +1,166 @@
+.ph {
+  padding: 28rpx 4rpx 20rpx;
+}
+
+.ph .muted {
+  margin-top: 6rpx;
+}
+
+.search {
+  margin-bottom: 16rpx;
+}
+
+.sinput {
+  height: 76rpx;
+  background: #ffffff;
+  border: 1rpx solid #EAECEF;
+  border-radius: 16rpx;
+  padding: 0 24rpx;
+  font-size: 25rpx;
+  color: #171A1F;
+}
+
+.chips {
+  white-space: nowrap;
+  margin-bottom: 8rpx;
+}
+
+.chip {
+  display: inline-block;
+  font-size: 23rpx;
+  color: #5F6673;
+  background: #ffffff;
+  border: 1rpx solid #EAECEF;
+  border-radius: 30rpx;
+  padding: 10rpx 24rpx;
+  margin-right: 12rpx;
+}
+
+.chip-on {
+  background: #1B5FBE;
+  border-color: #1B5FBE;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.ghead {
+  display: flex;
+  align-items: baseline;
+  padding: 22rpx 6rpx 12rpx;
+}
+
+.gh-p {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #3A4048;
+  letter-spacing: 0.5rpx;
+}
+
+.gh-n {
+  font-size: 20rpx;
+  color: #9AA0A8;
+  margin-left: 10rpx;
+}
+
+.gh-v {
+  flex: 1;
+  text-align: right;
+  font-size: 21rpx;
+  color: #9AA0A8;
+}
+
+.mc {
+  background: #ffffff;
+  border: 1rpx solid #EAECEF;
+  border-radius: 20rpx;
+  padding: 22rpx 24rpx;
+  margin-bottom: 14rpx;
+  box-shadow: 0 2rpx 8rpx rgba(23, 26, 31, 0.03);
+}
+
+.mc-no {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1B5FBE;
+  letter-spacing: 0.2rpx;
+}
+
+.mc-pct {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #171A1F;
+}
+
+.mc-sub {
+  font-size: 22rpx;
+  color: #7A828C;
+  margin-top: 8rpx;
+}
+
+.hr-dot {
+  color: #B5731A;
+}
+
+.segs {
+  display: flex;
+  margin-top: 16rpx;
+}
+
+.sg {
+  flex: 1;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: #EDEFF2;
+  margin-right: 5rpx;
+}
+
+.sg:last-child {
+  margin-right: 0;
+}
+
+.sg-done {
+  background: #12966B;
+}
+
+.sg-doing {
+  background: #1B5FBE;
+}
+
+.sg-blk {
+  background: #D64545;
+}
+
+.sg-todo {
+  background: #E3E6EA;
+}
+
+/* 新建模号入口 */
+.new-btn {
+  font-size: 24rpx;
+  color: #ffffff;
+  background: #1B5FBE;
+  border-radius: 30rpx;
+  padding: 10rpx 26rpx;
+  flex: none;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 10rpx;
+}
+
+.flags .tag {
+  margin-right: 8rpx;
+}
+
+/* 数据范围提示：钳工/编程只看已下料的模号 */
+.scope {
+  display: inline-block;
+  margin-top: 10rpx;
+  font-size: 20rpx;
+  color: #B5731A;
+  background: #FDF1E3;
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+}

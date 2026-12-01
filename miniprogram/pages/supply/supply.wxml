@@ -1,0 +1,177 @@
+<view class="wrap">
+
+  <brand />
+
+  <view class="ph">
+    <view class="h1">供应与外发</view>
+    <view class="muted">模胚、热流道整体外发交付；零件按工序分本厂与外发</view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab {{tab==='base'?'tab-on':''}}" data-k="base" bindtap="onTab">
+      模胚 <text class="tab-n num">{{sum.baseN}}</text>
+    </view>
+    <view class="tab {{tab==='hr'?'tab-on':''}}" data-k="hr" bindtap="onTab">
+      热流道 <text class="tab-n num">{{sum.hrN}}</text>
+    </view>
+    <view class="tab {{tab==='part'?'tab-on':''}}" data-k="part" bindtap="onTab">
+      零件 <text class="tab-n num">{{sum.partN}}</text>
+    </view>
+  </view>
+
+  <!-- 模胚 -->
+  <block wx:if="{{tab==='base'}}">
+    <view class="stat">
+      <view class="stat-i">
+        <view class="stat-v num">{{sum.baseN}}</view>
+        <view class="stat-l">总单数</view>
+      </view>
+      <view class="stat-i">
+        <view class="stat-v num c-pri">{{sum.baseRun}}</view>
+        <view class="stat-l">在途</view>
+      </view>
+      <view class="stat-i">
+        <view class="stat-v num {{sum.baseOver>0?'c-er':''}}">{{sum.baseOver}}</view>
+        <view class="stat-l">超期</view>
+      </view>
+      <view class="stat-i">
+        <view class="stat-v num">{{sum.basePct}}<text class="stat-u">%</text></view>
+        <view class="stat-l">交付均值</view>
+      </view>
+    </view>
+
+    <view class="note">模胚整块外发，本厂不做单件加工，只跟下单、制造、回厂、验收四个节点。</view>
+
+    <view class="sc" wx:for="{{base}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="row">
+          <text class="sc-no mono">{{item.no}}</text>
+          <text class="sc-nm">{{item.part}}</text>
+          <text class="sc-spec">{{item.spec}}</text>
+        </view>
+        <view class="tag {{item.st==='done'?'st-done':(item.st==='run'?'st-run':'st-wait')}}">{{item.stText}}</view>
+      </view>
+
+      <view class="sc-meta">
+        <text>{{item.sup}}</text>
+        <text class="sep">·</text>
+        <text>承诺回厂 {{item.etaTxt}}</text>
+        <text wx:if="{{item.overdue}}" class="c-er"> · 已超期</text>
+      </view>
+
+      <view class="nodes">
+        <view class="nd" wx:for="{{item.nodes}}" wx:for-item="nd" wx:key="code">
+          <view class="nd-d {{nd.st==='done'?'nd-done':(nd.st==='doing'?'nd-doing':(nd.st==='blk'?'nd-blk':''))}}"></view>
+          <view class="nd-n">{{nd.name}}</view>
+        </view>
+      </view>
+
+      <view class="row-between" style="margin-top:14rpx">
+        <view class="bar grow" style="margin-right:16rpx">
+          <view class="{{item.pct>=100?'bar-fill bar-ok':'bar-fill'}}" style="width:{{item.pct}}%"></view>
+        </view>
+        <view class="sc-pct num">{{item.pct}}%</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 热流道 -->
+  <block wx:if="{{tab==='hr'}}">
+    <view class="stat">
+      <view class="stat-i">
+        <view class="stat-v num">{{sum.hrN}}</view>
+        <view class="stat-l">总单数</view>
+      </view>
+      <view class="stat-i">
+        <view class="stat-v num c-pri">{{sum.hrRun}}</view>
+        <view class="stat-l">在途</view>
+      </view>
+      <view class="stat-i">
+        <view class="stat-v num {{sum.hrOver>0?'c-er':''}}">{{sum.hrOver}}</view>
+        <view class="stat-l">超期</view>
+      </view>
+      <view class="stat-i">
+        <view class="stat-v num">{{sum.hrPct}}<text class="stat-u">%</text></view>
+        <view class="stat-l">交付均值</view>
+      </view>
+    </view>
+
+    <view class="note">热流道同样整单外发，点位由设计组定、采购下单、钳工组到货试压验收。</view>
+
+    <view class="sc" wx:for="{{hr}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="row">
+          <text class="sc-no mono">{{item.no}}</text>
+          <text class="sc-nm">{{item.part}}</text>
+          <text class="sc-spec">{{item.spec}}</text>
+        </view>
+        <view class="tag {{item.st==='done'?'st-done':(item.st==='run'?'st-run':'st-wait')}}">{{item.stText}}</view>
+      </view>
+
+      <view class="sc-meta">
+        <text>{{item.sup}}</text>
+        <text class="sep">·</text>
+        <text>承诺到货 {{item.etaTxt}}</text>
+        <text wx:if="{{item.overdue}}" class="c-er"> · 已超期</text>
+      </view>
+
+      <view class="nodes">
+        <view class="nd" wx:for="{{item.nodes}}" wx:for-item="nd" wx:key="code">
+          <view class="nd-d {{nd.st==='done'?'nd-done':(nd.st==='doing'?'nd-doing':(nd.st==='blk'?'nd-blk':''))}}"></view>
+          <view class="nd-n">{{nd.name}}</view>
+        </view>
+      </view>
+
+      <view class="row-between" style="margin-top:14rpx">
+        <view class="bar grow" style="margin-right:16rpx">
+          <view class="{{item.pct>=100?'bar-fill bar-ok':'bar-fill'}}" style="width:{{item.pct}}%"></view>
+        </view>
+        <view class="sc-pct num">{{item.pct}}%</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 零件 -->
+  <block wx:if="{{tab==='part'}}">
+    <view class="segs">
+      <view class="seg {{filter==='all'?'seg-on':''}}" data-k="all" bindtap="onFilter">全部 {{sum.partN}}</view>
+      <view class="seg {{filter==='own'?'seg-on':''}}" data-k="own" bindtap="onFilter">本厂自加工 {{sum.ownN}}</view>
+      <view class="seg {{filter==='out'?'seg-on':''}}" data-k="out" bindtap="onFilter">外发加工 {{sum.outN}}</view>
+    </view>
+
+    <view class="note">
+      每件零件走 7 道工序：钻孔 → 车床 → CNC → 铜公放电 → 慢走丝 → 快走丝 → 钳工装配。
+      外发件整件在供应商处，本厂件只把慢走丝、快走丝外发。
+    </view>
+
+    <view class="pc" wx:for="{{partView}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="row">
+          <text class="pc-no mono">{{item.no}}</text>
+          <text class="pc-nm">{{item.partName}}</text>
+          <text class="tag {{item.mode==='out'?'tag-out':(item.mode==='mix'?'tag-gray':'tag-own')}}">{{item.modeText}}</text>
+          <text wx:if="{{item.keyPart}}" class="tag tag-gray">关键件</text>
+        </view>
+        <view class="pc-pct num">{{item.pct}}%</view>
+      </view>
+
+      <view class="steps">
+        <view class="stp" wx:for="{{item.procs}}" wx:for-item="p" wx:key="code">
+          <view class="stp-d stp-{{p.st}}"></view>
+          <view class="stp-n">{{p.short}}</view>
+          <view class="stp-m">{{p.modeText}}</view>
+        </view>
+      </view>
+
+      <view class="pc-ft">
+        <text class="tiny">{{item.done}}/{{item.total}} 道完成</text>
+        <text class="tiny">·</text>
+        <text class="tiny">当前 {{item.curName}}</text>
+        <text wx:if="{{item.sup}}" class="tiny">· {{item.sup}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{partView.length===0}}" class="empty">该分类下暂无零件</view>
+  </block>
+
+</view>

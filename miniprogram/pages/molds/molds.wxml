@@ -1,0 +1,63 @@
+<view class="wrap">
+
+  <brand />
+
+  <view class="ph">
+    <view class="row-between">
+      <view class="h1">模具</view>
+      <view class="new-btn" bindtap="goNew">+ 新建模号</view>
+    </view>
+    <view class="muted">{{sum.count}} 套 · 平均 {{sum.avg}}% · 在制 {{sum.run}} · 逾期节点 {{sum.over}}</view>
+    <view class="muted">{{subLine}}</view>
+    <view wx:if="{{!scopeAll}}" class="scope">数据范围：{{scopeTxt}} · 未下料的模号不在钳工视图内</view>
+  </view>
+
+  <view class="search">
+    <input class="sinput" placeholder="搜模号或部件，如 SP26131 / 中束" value="{{keyword}}"
+           bindinput="onSearch" confirm-type="search" />
+  </view>
+
+  <scroll-view class="chips" scroll-x="{{true}}" show-scrollbar="{{false}}">
+    <view class="chip {{active===item.k?'chip-on':''}}" wx:for="{{filters}}" wx:key="k"
+          data-k="{{item.k}}" bindtap="onFilter">{{item.t}}</view>
+  </scroll-view>
+
+  <view wx:if="{{groups.length===0}}" class="empty">没有匹配的模号</view>
+
+  <block wx:for="{{groups}}" wx:key="prod" wx:for-item="g">
+    <view class="ghead">
+      <text class="gh-p">{{g.prod}}</text>
+      <text class="gh-n">{{g.n}} 套</text>
+      <text class="gh-v num">{{g.pct}}%</text>
+    </view>
+
+    <view class="mc" wx:for="{{g.list}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+      <view class="row-between">
+        <view class="row">
+          <text class="mc-no mono">{{item.no}}</text>
+          <text class="tag {{item.stCls}}" style="margin-left:10rpx">{{item.stText}}</text>
+        </view>
+        <text class="mc-pct num">{{item.pct}}%</text>
+      </view>
+
+      <view class="mc-sub">
+        {{item.part}} · {{item.cav}} · {{item.tplName}}
+        <text wx:if="{{item.hr}}" class="hr-dot"> · 配热流道</text>
+      </view>
+
+      <view class="segs">
+        <view class="sg sg-{{s.st}}" wx:for="{{item.stages}}" wx:for-item="s" wx:key="code"></view>
+      </view>
+
+      <view class="flags" wx:if="{{item.flags.length}}">
+        <text class="tag {{f.cls}}" wx:for="{{item.flags}}" wx:for-item="f" wx:key="t">{{f.t}}</text>
+      </view>
+
+      <view class="row-between" style="margin-top:10rpx">
+        <text class="tiny">{{item.curStage}} · {{item.partsTxt}}</text>
+        <text class="tiny">T0 {{item.t0Txt}}</text>
+      </view>
+    </view>
+  </block>
+
+</view>

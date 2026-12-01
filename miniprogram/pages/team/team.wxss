@@ -1,0 +1,59 @@
+.av {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 16rpx;
+  color: #ffffff;
+  font-size: 26rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.code {
+  font-family: Menlo, Consolas, monospace;
+  font-size: 30rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
+  color: #1765AD;
+  background: #EAF2FA;
+  border-radius: 10rpx;
+  padding: 8rpx 20rpx;
+}
+
+.canrow {
+  margin-top: 12rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #F5F6F8;
+}
+
+.rule {
+  font-size: 23rpx;
+  color: #5C6066;
+  line-height: 1.7;
+  padding: 4rpx 0;
+}
+
+/* 权限矩阵 */
+.mx {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.mx:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.mx-who {
+  font-size: 21rpx;
+  color: #9AA0A8;
+  margin-top: 4rpx;
+}
+
+.mx-can {
+  font-size: 22rpx;
+  color: #5F6673;
+  line-height: 1.55;
+  margin-top: 8rpx;
+}

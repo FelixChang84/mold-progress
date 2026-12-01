@@ -1,0 +1,288 @@
+.me-hd {
+  display: flex;
+  align-items: center;
+  padding: 32rpx 8rpx 26rpx;
+}
+
+.me-av {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 50%;
+  line-height: 92rpx;
+  text-align: center;
+  color: #ffffff;
+  font-size: 36rpx;
+  font-weight: 600;
+  flex: none;
+}
+
+.me-n {
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.me-r {
+  font-size: 21rpx;
+  color: #9AA0A8;
+  margin-top: 4rpx;
+}
+
+.me-sw {
+  font-size: 22rpx;
+  color: #1B5FBE;
+  background: #E8F0FB;
+  border-radius: 24rpx;
+  padding: 10rpx 22rpx;
+}
+
+.k {
+  display: flex;
+}
+
+.ki {
+  flex: 1;
+  text-align: center;
+}
+
+.kv {
+  font-size: 38rpx;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.5rpx;
+}
+
+.kl {
+  font-size: 20rpx;
+  color: #9AA0A8;
+  margin-top: 4rpx;
+}
+
+.stg {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 0;
+}
+
+.stg-n {
+  font-size: 22rpx;
+  color: #5F6673;
+  width: 120rpx;
+  flex: none;
+}
+
+.stg-v {
+  width: 64rpx;
+  text-align: right;
+  flex: none;
+}
+
+.nd {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.nd:first-of-type {
+  border-top: none;
+}
+
+.nd-no {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #1B5FBE;
+}
+
+.nd-n {
+  font-size: 24rpx;
+  color: #171A1F;
+  margin-top: 2rpx;
+}
+
+.nd-r {
+  text-align: right;
+  flex: none;
+  margin-left: 12rpx;
+}
+
+.mm {
+  display: flex;
+  align-items: center;
+  padding: 13rpx 0;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.mm:first-of-type {
+  border-top: none;
+}
+
+.mm-no {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #3A4048;
+  width: 140rpx;
+  flex: none;
+}
+
+.mm-p {
+  font-size: 21rpx;
+  color: #7A828C;
+  width: 120rpx;
+  flex: none;
+}
+
+.mm-v {
+  font-size: 21rpx;
+  color: #5F6673;
+  width: 62rpx;
+  text-align: right;
+  flex: none;
+}
+
+/* ---------- 权限与数据范围 ---------- */
+
+.pm-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 8rpx 0;
+}
+
+.pm-k {
+  width: 132rpx;
+  flex: none;
+  font-size: 22rpx;
+  color: #9AA0A8;
+}
+
+.pm-v {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+  color: #3A4048;
+  line-height: 1.5;
+}
+
+.pm-sec {
+  font-size: 21rpx;
+  color: #9AA0A8;
+  margin-bottom: 10rpx;
+}
+
+.pm-tags {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.pm-tag {
+  font-size: 21rpx;
+  line-height: 1;
+  padding: 8rpx 12rpx;
+  border-radius: 6rpx;
+  margin: 0 10rpx 10rpx 0;
+  color: #9AA0A8;
+  background: #F1F3F5;
+}
+
+.pm-tag.on {
+  color: #12966B;
+  background: #E4F4EC;
+}
+
+/* ---------- 页脚品牌 ---------- */
+
+.brandcard {
+  margin: 24rpx 0 8rpx;
+  padding: 36rpx 24rpx 30rpx;
+  border-radius: 24rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #EAECEF;
+  text-align: center;
+}
+
+.bc-logo {
+  width: 260rpx;
+  height: auto;
+}
+
+.bc-nm {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #3A4048;
+  letter-spacing: 1.5rpx;
+}
+
+.bc-sb {
+  margin-top: 4rpx;
+  font-size: 18rpx;
+  color: #B0B6BE;
+  letter-spacing: 0.8rpx;
+}
+
+/* ---------- 云服务与账号 ---------- */
+
+.cl-st {
+  font-size: 20rpx;
+  line-height: 1;
+  padding: 8rpx 14rpx;
+  border-radius: 999rpx;
+  color: #9AA0A8;
+  background: #F1F3F5;
+}
+
+.cl-st.on {
+  color: #12966B;
+  background: #E4F4EC;
+}
+
+.cl-st.busy {
+  color: #B5731A;
+  background: #FDF1E3;
+}
+
+.cl-st.guest,
+.cl-st.unbound,
+.cl-st.off,
+.cl-st.error {
+  color: #D64545;
+  background: #FCEAEA;
+}
+
+.cl-tip {
+  font-size: 22rpx;
+  color: #5F6673;
+  line-height: 1.6;
+  padding: 6rpx 0 4rpx;
+}
+
+.cl-err {
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  color: #D64545;
+  line-height: 1.5;
+}
+
+.cl-ops {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 18rpx;
+}
+
+.cl-btn {
+  font-size: 23rpx;
+  color: #3A4048;
+  background: #F1F3F5;
+  padding: 14rpx 24rpx;
+  border-radius: 12rpx;
+  margin: 0 14rpx 10rpx 0;
+}
+
+.cl-btn.pri {
+  color: #FFFFFF;
+  background: #1B5FBE;
+}
+
+.me-sw.on {
+  color: #12966B;
+  background: #E4F4EC;
+}

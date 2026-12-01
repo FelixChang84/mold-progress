@@ -1,0 +1,48 @@
+{
+  "pages": [
+    "pages/workbench/workbench",
+    "pages/molds/molds",
+    "pages/supply/supply",
+    "pages/detail/detail",
+    "pages/moldform/moldform",
+    "pages/assign/assign",
+    "pages/suppliers/suppliers",
+    "pages/team/team",
+    "pages/revision/revision",
+    "pages/me/me"
+  ],
+  "window": {
+    "navigationBarTitleText": "松宝工模部",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F4F5F7",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#8A9099",
+    "selectedColor": "#1B5FBE",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/workbench/workbench",
+        "text": "工作台"
+      },
+      {
+        "pagePath": "pages/molds/molds",
+        "text": "模具"
+      },
+      {
+        "pagePath": "pages/supply/supply",
+        "text": "供应"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

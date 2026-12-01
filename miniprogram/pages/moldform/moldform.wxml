@@ -1,0 +1,123 @@
+<view class="wrap">
+
+  <brand />
+
+  <view class="fhd">
+    <view class="h1">{{edit ? '档案登记' : '新建模号'}}</view>
+    <view class="muted">
+      {{edit ? '文员 / 主管维护整体信息，改动逐条写入流水' : '主管或设计人员建号，建号后进入设计图纸阶段；模号不可重复'}}
+    </view>
+    <view wx:if="{{permHint}}" class="phint">{{permHint}}操作</view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">基本信息</view>
+      <view class="card-sub">模号建立后作为唯一主轴</view>
+    </view>
+
+    <view class="fr">
+      <view class="fl">模号<text class="req">*</text></view>
+      <input class="fi mono" placeholder="如 SP26143" value="{{f.no}}" disabled="{{edit}}"
+             data-f="no" bindinput="onInput" maxlength="20" />
+    </view>
+
+    <view class="fr">
+      <view class="fl">产品编号<text class="req">*</text></view>
+      <input class="fi" placeholder="如 DF288" value="{{f.prod}}" data-f="prod" bindinput="onInput" />
+    </view>
+
+    <view class="fr">
+      <view class="fl">部件名称<text class="req">*</text></view>
+      <input class="fi" placeholder="如 中束外壳" value="{{f.part}}" data-f="part" bindinput="onInput" />
+    </view>
+
+    <view class="fr">
+      <view class="fl">模具类型</view>
+      <picker mode="selector" range="{{tplOpts}}" value="{{tplIdx}}" data-f="tpl" bindchange="onPick">
+        <view class="fi pick">{{tplOpts[tplIdx]}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">规格与节点</view>
+      <view class="card-sub">穴数决定零件件数</view>
+    </view>
+
+    <view class="fr">
+      <view class="fl">材质</view>
+      <picker mode="selector" range="{{matOpts}}" value="{{matIdx}}" data-f="mat" bindchange="onPick">
+        <view class="fi pick">{{f.mat}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+
+    <view class="fr">
+      <view class="fl">模穴</view>
+      <picker mode="selector" range="{{cavOpts}}" value="{{cavIdx}}" data-f="cav" bindchange="onPick">
+        <view class="fi pick">{{f.cav}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+
+    <view class="fr">
+      <view class="fl">模胚规格</view>
+      <picker mode="selector" range="{{baseOpts}}" value="{{baseIdx}}" data-f="base" bindchange="onPick">
+        <view class="fi pick">{{f.base}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+
+    <view class="fr">
+      <view class="fl">开工日</view>
+      <picker mode="date" value="{{f.start}}" data-f="start" bindchange="onPick">
+        <view class="fi pick">{{f.start}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+
+    <view class="fr">
+      <view class="fl">计划 T0</view>
+      <picker mode="date" value="{{f.t0}}" data-f="t0" bindchange="onPick">
+        <view class="fi pick">{{f.t0}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">外发与备注</view>
+      <view class="card-sub">设计是否外发由设计人员确认</view>
+    </view>
+
+    <view class="fr">
+      <view class="fl">配热流道</view>
+      <switch checked="{{f.hr}}" color="#1B5FBE" data-f="hr" bindchange="onSwitch" />
+    </view>
+
+    <view class="fr">
+      <view class="fl">设计外发</view>
+      <switch checked="{{f.designOut}}" color="#1B5FBE" data-f="designOut" bindchange="onSwitch" />
+    </view>
+
+    <view class="fr" wx:if="{{f.designOut}}">
+      <view class="fl">设计供应商</view>
+      <picker mode="selector" range="{{supNames}}" value="{{supIdx}}" data-f="designSup" bindchange="onPick">
+        <view class="fi pick">{{supNames[supIdx]}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+
+    <view class="fr fr-top">
+      <view class="fl">备注</view>
+      <textarea class="fta" placeholder="共用模胚、客户特殊要求等" value="{{f.note}}"
+                data-f="note" bindinput="onInput" maxlength="120" />
+    </view>
+  </view>
+
+  <view class="notice" wx:if="{{!edit}}">
+    建号后会自动展开设计 4 个节点、模胚 4 个节点{{f.hr ? '、热流道 4 个节点' : ''}}，以及 {{f.cav==='1×8' ? 5 : (f.cav==='1×4' ? 4 : 3)}} 件零件 × 7 道工序，全部从未开始起算。
+  </view>
+
+  <view class="acts">
+    <view class="btn btn-pri grow" bindtap="onSave">{{edit ? '保存档案' : '建立模号'}}</view>
+  </view>
+
+</view>

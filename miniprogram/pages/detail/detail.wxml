@@ -1,0 +1,278 @@
+<view class="wrap">
+
+  <brand />
+
+  <block wx:if="{{d}}">
+
+  <!-- 档案头 -->
+  <view class="hd">
+    <view class="row-between">
+      <view class="grow">
+        <view class="row">
+          <text class="hd-no mono">{{d.mold.no}}</text>
+          <text class="tag {{stat.stCls}}" style="margin-left:12rpx">{{stat.stText}}</text>
+          <text wx:if="{{d.mold.tpl==='B'}}" class="tag tag-gray" style="margin-left:8rpx">外发开模</text>
+        </view>
+        <view class="hd-part">{{d.mold.part}}</view>
+      </view>
+      <view class="hd-pct">
+        <view class="hd-v num">{{stat.pct}}<text class="hd-u">%</text></view>
+        <view class="hd-l">总进度</view>
+      </view>
+    </view>
+
+    <view class="bar" style="margin-top:18rpx">
+      <view class="{{stat.barCls}}" style="width:{{stat.pct}}%"></view>
+    </view>
+
+    <view class="hd-meta">
+      <text>{{d.mold.prod}}</text>
+      <text class="dsp">·</text>
+      <text>{{d.mold.cav}}</text>
+      <text class="dsp">·</text>
+      <text>{{d.mold.mat}}</text>
+      <text class="dsp">·</text>
+      <text>模胚 {{d.mold.base}}</text>
+      <text class="dsp">·</text>
+      <text>T0 {{stat.t0Txt}}</text>
+    </view>
+    <view class="hd-note">{{d.mold.note}}</view>
+
+    <!-- 当前身份能改什么，写在操作按钮上方，避免点了才发现没权限 -->
+    <view class="perm">
+      <text class="perm-r">{{perm.role}}视图</text>
+      <text class="perm-v">可改：{{perm.canStep?'零件工序 ':''}}{{perm.canMode?'承接方 ':''}}{{perm.canFlow?'流转':''}}{{perm.canStep||perm.canMode||perm.canFlow?'':'仅查看'}}</text>
+      <text class="perm-s">{{perm.scope}}</text>
+    </view>
+
+    <view class="ops">
+      <view class="op" bindtap="goEdit">编辑档案<text wx:if="{{ph.edit}}" class="op-h">{{ph.edit}}</text></view>
+      <view class="op" bindtap="goAssign">外发分派<text wx:if="{{ph.assign}}" class="op-h">{{ph.assign}}</text></view>
+      <view class="op" bindtap="goRev">修模 R{{rev}}</view>
+    </view>
+  </view>
+
+  <!-- 六段阶段 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">阶段</view>
+      <view class="card-sub">点第 1、3 段可确认开工 / 报价</view>
+    </view>
+    <view class="strip">
+      <view class="ss" wx:for="{{stages}}" wx:key="code" data-code="{{item.code}}" bindtap="onStage">
+        <view class="ss-top ss-{{item.st}}"></view>
+        <view class="ss-n">{{item.name}}</view>
+        <view class="ss-p num">{{item.pct}}%</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 设计确认 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="row">
+        <view class="blk-ic ic-design">设</view>
+        <view class="card-ttl">设计图纸 · 设计人员确认</view>
+      </view>
+      <view class="card-sub num">{{design.pct}}%</view>
+    </view>
+
+    <view class="dc">
+      <view class="dc-cell" bindtap="onDesignDone">
+        <view class="dc-k">整套设计</view>
+        <view class="dc-v {{design.done?'c-ok':'c-wn'}}">{{design.done?'已完成':'未完成'}}</view>
+        <view class="dc-t">{{design.done ? design.by + ' ' + design.at : '点此标记完成'}}</view>
+      </view>
+      <view class="dc-cell" bindtap="onDesignOut">
+        <view class="dc-k">承接方式</view>
+        <view class="dc-v {{design.out?'c-wn':'c-pri'}}">{{design.out?'外发设计':'本厂设计'}}</view>
+        <view class="dc-t">{{design.out ? design.sup : '点此改为外发'}}</view>
+      </view>
+    </view>
+
+    <view class="divider"></view>
+
+    <view class="nrow" wx:for="{{design.nodes}}" wx:key="code"
+          data-key="{{item.key}}" data-name="{{item.name}}" bindtap="onStep">
+      <view class="dot {{item.dotCls}}"></view>
+      <view class="nrow-n">{{item.short}}</view>
+      <view class="nrow-o">{{item.owner}}</view>
+      <view class="nrow-p">{{item.planTxt}}</view>
+      <view class="nrow-s {{item.stCls}}">{{item.stText}}</view>
+    </view>
+  </view>
+
+  <!-- 模胚 -->
+  <view class="card" wx:if="{{base}}">
+    <view class="card-hd">
+      <view class="row">
+        <view class="blk-ic ic-base">胚</view>
+        <view class="card-ttl">模胚 · 整体外发</view>
+      </view>
+      <view class="card-sub num">{{base.pct}}%</view>
+    </view>
+    <view class="sup-meta">{{base.spec}} · {{base.sup}} · 承诺回厂 {{base.etaTxt}}</view>
+    <view class="nrow" wx:for="{{base.nodes}}" wx:key="code"
+          data-key="{{item.key}}" data-name="{{item.name}}" bindtap="onStep">
+      <view class="dot {{item.dotCls}}"></view>
+      <view class="nrow-n">{{item.short}}</view>
+      <view class="nrow-o">{{item.owner}}</view>
+      <view class="nrow-p">{{item.planTxt}}</view>
+      <view class="nrow-s {{item.stCls}}">{{item.stText}}</view>
+    </view>
+  </view>
+
+  <!-- 热流道 -->
+  <view class="card" wx:if="{{hr}}">
+    <view class="card-hd">
+      <view class="row">
+        <view class="blk-ic ic-hr">热</view>
+        <view class="card-ttl">热流道 · 整体外发</view>
+      </view>
+      <view class="card-sub num">{{hr.pct}}%</view>
+    </view>
+    <view class="sup-meta">{{hr.spec}} · {{hr.sup}} · 承诺到货 {{hr.etaTxt}}</view>
+    <view class="nrow" wx:for="{{hr.nodes}}" wx:key="code"
+          data-key="{{item.key}}" data-name="{{item.name}}" bindtap="onStep">
+      <view class="dot {{item.dotCls}}"></view>
+      <view class="nrow-n">{{item.short}}</view>
+      <view class="nrow-o">{{item.owner}}</view>
+      <view class="nrow-p">{{item.planTxt}}</view>
+      <view class="nrow-s {{item.stCls}}">{{item.stText}}</view>
+    </view>
+  </view>
+
+  <!-- 外发分派摘要 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">供应商分派</view>
+      <view class="card-sub" bindtap="goAssign">登记 ›</view>
+    </view>
+    <view class="asg" wx:for="{{assignRows}}" wx:key="target">
+      <view class="asg-n">
+        <text wx:if="{{item.isBase}}" class="asg-d" style="background:#1B5FBE"></text>
+        <text wx:elif="{{item.isHr}}" class="asg-d" style="background:#C0562A"></text>
+        <text wx:else class="asg-d" style="background:#C3C8CE"></text>
+        {{item.name}}
+      </view>
+      <view class="asg-s {{item.mode==='out'?'is-out':''}}">{{item.sup}}</view>
+    </view>
+    <view class="asg-ft" bindtap="goSuppliers">供应商名录 · 下拉选项的来源 ›</view>
+  </view>
+
+  <!-- 零件 -->
+  <view class="sec-hd">
+    <view class="card-ttl">零件 · {{parts.length}} 件</view>
+    <view class="card-sub">点任一工序改状态 / 标流转</view>
+  </view>
+
+  <view class="pcard" wx:for="{{parts}}" wx:key="name">
+    <view class="row-between">
+      <view class="row">
+        <text class="pc-t">{{item.name}}</text>
+        <text class="tag {{item.mode==='out'?'tag-out':(item.mode==='mix'?'tag-gray':'tag-own')}}">{{item.modeText}}</text>
+        <text wx:if="{{item.mode==='out'&&item.supOut}}" class="pc-sup">{{item.supOut}}</text>
+        <text wx:if="{{item.keyPart}}" class="tag tag-gray">关键件</text>
+        <text wx:if="{{item.manual}}" class="tag tag-gray">补录</text>
+      </view>
+      <text class="pc-p num">{{item.pct}}%</text>
+    </view>
+
+    <view class="bar bar-sm" style="margin-top:10rpx">
+      <view class="{{item.barCls}}" style="width:{{item.pct}}%"></view>
+    </view>
+
+    <view class="prow" wx:for="{{item.procs}}" wx:for-item="p" wx:key="code"
+          data-key="{{p.key}}" data-name="{{p.name}}" bindtap="onStep">
+      <view class="dot {{p.dotCls}}"></view>
+      <view class="prow-n">{{p.name}}</view>
+      <view class="prow-m {{p.mode==='out'?'m-out':'m-own'}}">{{p.modeText}}</view>
+      <view class="prow-sup ellipsis">{{p.sup}}</view>
+      <view class="prow-p">{{p.doneDay ? p.doneDay : p.planTxt}}</view>
+      <view class="prow-st {{p.stCls}}">{{p.stText}}<text wx:if="{{p.flow}}" class="fl-ar">↗</text></view>
+    </view>
+
+    <view class="pc-ft">
+      <text class="tiny">当前：{{item.curName}}</text>
+      <text class="tiny" wx:if="{{item.supOut}}">· {{item.supOut}}</text>
+      <text class="tiny {{item.backDone?'c-ok':''}}" style="margin-left:8rpx">{{item.backDone?'已回厂':'未回齐'}}</text>
+    </view>
+  </view>
+
+  <!-- 钳工：齐套与装配 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="row">
+        <view class="blk-ic ic-kit">钳</view>
+        <view class="card-ttl">齐套与装配 · 钳工组长</view>
+      </view>
+      <view class="card-sub">完工即记时间</view>
+    </view>
+
+    <view class="kit">
+      <view class="kit-c">
+        <view class="kit-v num {{asm.allBack?'c-ok':''}}">{{asm.back}}<text class="kit-u">/{{asm.total}}</text></view>
+        <view class="kit-l">{{asm.allBack ? '零件已全部回厂' : '已回厂件数'}}</view>
+      </view>
+      <view class="kit-sep"></view>
+      <view class="kit-c">
+        <view class="kit-v num {{asm.allAsm?'c-ok':''}}">{{asm.asm}}<text class="kit-u">/{{asm.total}}</text></view>
+        <view class="kit-l">{{asm.allAsm ? '已全部装配完成' : '已装配件数'}}</view>
+      </view>
+      <view class="kit-sep"></view>
+      <view class="kit-c">
+        <view class="kit-v num">{{asm.flowN}}</view>
+        <view class="kit-l">已流转工序</view>
+      </view>
+    </view>
+
+    <view class="kit-bar">
+      <view class="kit-fill" style="width:{{asm.backPct}}%"></view>
+    </view>
+    <view class="tiny" style="margin-bottom:8rpx">回厂 {{asm.backPct}}% · 装配 {{asm.asmPct}}%</view>
+
+    <view class="krow" wx:for="{{asm.rows}}" wx:key="name">
+      <view class="grow">
+        <view class="row">
+          <text class="k-nm">{{item.name}}</text>
+          <text wx:if="{{item.keyPart}}" class="tag tag-gray">关键件</text>
+          <text class="tag {{item.backCls}}" style="margin-left:8rpx">{{item.backTxt}}</text>
+          <text class="tag {{item.asmCls}}" style="margin-left:6rpx">{{item.asmTxt}}</text>
+        </view>
+        <view class="tiny">当前 {{item.curName}} · 最近完工 {{item.lastTxt}} · 已流转 {{item.flowN}} 道</view>
+      </view>
+    </view>
+
+    <view class="kit-tip">点零件下的工序可报完工；完工后再点一次可标「已流转下一道」，钳工组长据此判断齐套。</view>
+  </view>
+
+  <!-- 流水 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">变更流水</view>
+      <view class="card-sub">只增不改 · 含改前改后</view>
+    </view>
+    <view wx:if="{{logs.length===0}}" class="empty">暂无变更记录，点上方工序即可产生</view>
+    <view class="lg" wx:for="{{logs}}" wx:key="k">
+      <view class="lg-line"></view>
+      <view class="lg-dot"></view>
+      <view class="grow" style="margin-left:16rpx">
+        <view class="lg-t">{{item.name}}</view>
+        <view class="lg-s" wx:if="{{item.from}}">{{item.from}} → {{item.to}}</view>
+        <view class="lg-s" wx:else>{{item.to}}</view>
+      </view>
+      <view class="lg-r">
+        <view class="tiny">{{item.by}}</view>
+        <view class="tiny">{{item.at}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="acts">
+    <view class="btn btn-line grow" bindtap="goSupply">供应明细</view>
+    <view class="btn btn-line grow" style="margin-left:16rpx" bindtap="goAssign">外发分派</view>
+  </view>
+
+</block>
+
+</view>

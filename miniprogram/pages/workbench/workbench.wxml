@@ -1,0 +1,251 @@
+<view class="wrap">
+
+  <brand />
+
+  <!-- 云同步状态条：一句话说清"现在的进度存在哪" -->
+  <view class="cl-bar {{cloud.status}}" bindtap="goCloud">
+    <view class="cl-dot"></view>
+    <view class="cl-t">{{cloud.label || cloud.statusText}}</view>
+    <view class="cl-go">{{cloud.status==='off' ? '成员' : '去设置'}} ›</view>
+  </view>
+
+  <!-- 顶部：身份 + 全局三个数 -->
+  <view class="hero">
+    <view class="row-between">
+      <view>
+        <view class="hero-t">模号进度协同</view>
+        <view class="hero-d">{{todayTxt}}</view>
+      </view>
+      <picker range="{{peopleNames}}" value="{{userIdx}}" bindchange="onPickUser">
+        <view class="idp">
+          <view class="idp-av" style="background:{{user.color}}">{{user.initial}}</view>
+          <view class="idp-tx">
+            <view class="idp-n">{{user.name}}</view>
+            <view class="idp-r">{{user.role}}</view>
+          </view>
+          <view class="idp-ar">▾</view>
+        </view>
+      </picker>
+    </view>
+
+    <view class="hero-k">
+      <view class="hk">
+        <view class="hk-v num">{{ov.avg}}<text class="hk-u">%</text></view>
+        <view class="hk-l">平均进度</view>
+      </view>
+      <view class="hk-sep"></view>
+      <view class="hk">
+        <view class="hk-v num">{{ov.running}}</view>
+        <view class="hk-l">在制套数</view>
+      </view>
+      <view class="hk-sep"></view>
+      <view class="hk">
+        <view class="hk-v num {{ov.blkCount>0?'hk-er':''}}">{{ov.blkCount}}</view>
+        <view class="hk-l">阻塞模具</view>
+      </view>
+    </view>
+
+    <view wx:if="{{!perm.scopeAll}}" class="hero-scope">数据范围：{{perm.scopeTxt}}</view>
+
+    <view class="quick">
+      <view class="qk" bindtap="goNew">新建模号</view>
+      <view class="qk" bindtap="scan">扫码查模</view>
+      <view class="qk" bindtap="goRev">修模录入</view>
+      <view class="qk" bindtap="goTeam">协作成员</view>
+    </view>
+  </view>
+
+  <!-- 我的本职 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">我的本职 · {{user.role}}</view>
+      <view class="tiny" bindtap="goMine">全部 {{my.total}} 项 ›</view>
+    </view>
+    <view class="my-k">
+      <view class="mk">
+        <view class="mk-v num c-pri">{{my.todo}}</view>
+        <view class="mk-l">待完成</view>
+      </view>
+      <view class="mk">
+        <view class="mk-v num c-er">{{my.over}}</view>
+        <view class="mk-l">逾期</view>
+      </view>
+      <view class="mk">
+        <view class="mk-v num c-ok">{{my.done}}</view>
+        <view class="mk-l">已完成</view>
+      </view>
+      <view class="mk">
+        <view class="mk-v num">{{my.ontime}}%</view>
+        <view class="mk-l">完成率</view>
+      </view>
+    </view>
+
+    <view wx:if="{{myTop.length===0}}" class="empty">当前没有待办，全部完成</view>
+    <view class="todo" wx:for="{{myTop}}" wx:key="key">
+      <view class="dot {{item.over?'dot-blk':(item.due?'dot-doing':'dot')}}"></view>
+      <view class="grow" style="margin-left:14rpx">
+        <view class="row">
+          <text class="mono td-no">{{item.no}}</text>
+          <text class="tiny" style="margin-left:10rpx">{{item.stageName}}</text>
+        </view>
+        <view class="td-nm ellipsis">{{item.name}}</view>
+      </view>
+      <view class="td-r">
+        <view class="tiny">{{item.planTxt}}</view>
+        <view class="tag {{item.flagCls}}" style="margin-top:4rpx">{{item.flagTxt}}</view>
+      </view>
+      <view class="td-btn" catchtap="quickDone" data-key="{{item.key}}">完工</view>
+    </view>
+  </view>
+
+  <!-- 六段主流程 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">全流程</view>
+      <view class="card-sub">按角色先后 · 括号内为当前停留套数</view>
+    </view>
+
+    <view class="rail">
+      <view class="rseg" wx:for="{{ov.stages}}" wx:key="code">
+        <view class="rl-line rl-l" wx:if="{{index>0}}"></view>
+        <view class="rl-line rl-r" wx:if="{{index<5}}"></view>
+        <view class="rdot rdot-{{item.st}}"></view>
+      </view>
+    </view>
+    <view class="rlabels">
+      <view class="rl" wx:for="{{ov.stages}}" wx:key="code">
+        <view class="rl-nm">{{item.name}}</view>
+        <view class="rl-ct num">{{item.count}}</view>
+      </view>
+    </view>
+
+    <view class="divider"></view>
+    <view class="flow-note">
+      <text class="fn-k">当前卡点</text>
+      <text class="fn-v">设计 {{ov.stages[1].count}} 套 · 加工 {{ov.stages[3].count}} 套 · 装配 {{ov.stages[4].count}} 套</text>
+    </view>
+  </view>
+
+  <!-- 四角色分工 -->
+  <view class="sec-hd">
+    <view class="card-ttl">角色分工</view>
+    <view class="card-sub">点卡片切换到该身份</view>
+  </view>
+  <view class="roles">
+    <view class="role {{item.id===user.id?'role-on':''}}" wx:for="{{ov.roles}}" wx:key="id"
+          data-id="{{item.id}}" bindtap="onRole">
+      <view class="role-hd">
+        <view class="role-av" style="background:{{item.color}}">{{item.initial}}</view>
+        <view class="grow" style="margin-left:14rpx">
+          <view class="role-nm">{{item.role}}</view>
+          <view class="role-n2">{{item.name}}</view>
+        </view>
+      </view>
+      <view class="role-ft">
+        <view class="role-ct num {{item.todo>0?'c-pri':''}}">{{item.todo}}</view>
+        <view class="role-cl">待办</view>
+        <view wx:if="{{item.over>0}}" class="role-ov num">{{item.over}} 逾期</view>
+      </view>
+      <view class="role-sc">{{item.scope}}</view>
+    </view>
+  </view>
+
+  <!-- 供应三类 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">供应与加工</view>
+      <view class="card-sub" bindtap="goSupply">明细 ›</view>
+    </view>
+
+    <view class="sup">
+      <view class="supi" wx:for="{{supplyCards}}" wx:key="key" bindtap="goSupply">
+        <view class="sup-ic {{item.cls}}">{{item.ic}}</view>
+        <view class="sup-nm">{{item.name}}</view>
+        <view class="sup-vl num">{{item.main}}</view>
+        <view class="sup-sb">{{item.sub}}</view>
+        <view class="bar bar-sm" style="margin-top:10rpx">
+          <view class="{{item.barCls}}" style="width:{{item.pct}}%"></view>
+        </view>
+        <view class="sup-pc num">{{item.pct}}%</view>
+      </view>
+    </view>
+
+    <view class="divider"></view>
+    <view class="oo">
+      <view class="oo-i">
+        <view class="oo-d" style="background:#1B5FBE"></view>
+        <view class="oo-k">本厂自加工</view>
+        <view class="oo-v num">{{sum.ownN}} 件 · {{sum.ownPct}}%</view>
+      </view>
+      <view class="oo-i">
+        <view class="oo-d" style="background:#D89A34"></view>
+        <view class="oo-k">外发加工</view>
+        <view class="oo-v num">{{sum.outN}} 件 · {{sum.outPct}}%</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 零件七道工序 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">零件七道工序</view>
+      <view class="card-sub">左→右 · 柱高为完成率 %</view>
+    </view>
+    <view class="prail">
+      <view class="pr" wx:for="{{ov.procs}}" wx:key="code">
+        <view class="pr-pct num">{{item.pct}}</view>
+        <view class="pr-bar">
+          <view class="pr-fill {{item.cls}}" style="height:{{item.pct}}%"></view>
+        </view>
+        <view class="pr-nm">{{item.short}}</view>
+        <view class="pr-n num">{{item.done}}/{{item.total}}</view>
+      </view>
+    </view>
+    <view class="divider"></view>
+    <view class="prail-note">
+      每道工序单独标承接方：本厂 {{ov.procs[0].own}} 件走本厂机加，外发 {{ov.procs[0].out}} 件在供应商处
+    </view>
+  </view>
+
+  <!-- 在制模具 -->
+  <view class="sec-hd">
+    <view class="card-ttl">在制模具</view>
+    <view class="card-sub" bindtap="goMolds">全部 {{ov.molds.length}} 套 ›</view>
+  </view>
+  <view class="mcard" wx:for="{{topMolds}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+    <view class="row-between">
+      <view class="row">
+        <text class="mc-no mono">{{item.no}}</text>
+        <text class="mc-part">{{item.part}}</text>
+      </view>
+      <view class="tag {{item.stCls}}">{{item.stText}}</view>
+    </view>
+    <view class="row-between" style="margin-top:6rpx">
+      <view class="tiny">{{item.prod}} · {{item.cav}} · {{item.partsTxt}}</view>
+      <view class="tiny">{{item.curStage}}</view>
+    </view>
+    <view class="bar" style="margin-top:14rpx">
+      <view class="{{item.barCls}}" style="width:{{item.pct}}%"></view>
+    </view>
+    <view class="row-between" style="margin-top:8rpx">
+      <view class="tiny c-er" wx:if="{{item.blk>0}}">卡在 {{item.blkAt}}</view>
+      <view class="tiny" wx:else>{{item.curRole}}</view>
+      <view class="mc-pct num">{{item.pct}}%</view>
+    </view>
+  </view>
+
+  <!-- 需要盯的事 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">需要盯的事</view>
+      <view class="card-sub">自动巡检</view>
+    </view>
+    <view class="al" wx:for="{{alerts}}" wx:key="t">
+      <view class="al-d" style="background:{{item.color}}"></view>
+      <view class="grow al-t">{{item.t}}</view>
+      <view class="al-v">{{item.v}}</view>
+    </view>
+  </view>
+
+  <view class="foot">基线：6 个产品编号 · 15 套模 · 65 件零件 · 7 人协同</view>
+</view>

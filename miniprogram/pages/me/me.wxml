@@ -1,0 +1,167 @@
+<view class="wrap">
+
+  <brand />
+
+  <view class="me-hd">
+    <view class="me-av" style="background:{{user.color}}">{{user.initial}}</view>
+    <view class="grow" style="margin-left:20rpx">
+      <view class="me-n">{{user.name}}</view>
+      <view class="me-r">{{user.role}} · 点击右侧切换身份</view>
+    </view>
+    <picker range="{{peopleNames}}" value="{{idx}}" bindchange="onPick">
+      <view class="me-sw">切换</view>
+    </picker>
+  </view>
+
+  <!-- 本机存档：无云端账号，数据只在这台手机 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">数据存储</view>
+      <view class="cl-st off">本机存档</view>
+    </view>
+    <view class="cl-tip">
+      当前为本机模式：录入的进度保存在这台手机的小程序缓存里，不上传任何服务器。卸载小程序或清理缓存会导致数据丢失，重要进度请及时导出备份。
+    </view>
+    <view class="pm-row">
+      <view class="pm-k">协作名额</view>
+      <view class="pm-v">{{quota.used}} / {{quota.max}} 人<text class="tiny">  剩余 {{quota.left}}</text></view>
+    </view>
+    <view class="pm-row">
+      <view class="pm-k">当前身份</view>
+      <view class="pm-v">{{user.name}} · {{user.role}}</view>
+    </view>
+    <view class="cl-ops">
+      <view class="cl-btn" bindtap="goTeam">管理成员与名额</view>
+    </view>
+  </view>
+
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">权限与数据范围</view>
+      <view class="card-sub" bindtap="goTeam">权限矩阵 ›</view>
+    </view>
+
+    <view class="pm-row">
+      <view class="pm-k">角色组</view>
+      <view class="pm-v">{{perm.groupName}} · {{perm.role}}</view>
+    </view>
+    <view class="pm-row">
+      <view class="pm-k">可见模号</view>
+      <view class="pm-v">{{perm.scope}}<text class="tiny">  {{perm.scopeTxt}}</text></view>
+    </view>
+
+    <view class="divider"></view>
+    <view class="pm-sec">可以操作</view>
+    <view class="pm-tags">
+      <text class="pm-tag on" wx:for="{{perm.can}}" wx:key="key">{{item.label}}</text>
+    </view>
+    <view wx:if="{{perm.cannot.length>0}}" class="pm-sec" style="margin-top:16rpx">不在职责内</view>
+    <view class="pm-tags">
+      <text class="pm-tag" wx:for="{{perm.cannot}}" wx:key="key">{{item.label}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">我的本职进度</view>
+      <view class="card-sub">共 {{stat.total}} 个节点</view>
+    </view>
+    <view class="k">
+      <view class="ki">
+        <view class="kv num c-pri">{{stat.todo}}</view>
+        <view class="kl">待完成</view>
+      </view>
+      <view class="ki">
+        <view class="kv num c-er">{{stat.over}}</view>
+        <view class="kl">逾期</view>
+      </view>
+      <view class="ki">
+        <view class="kv num c-ok">{{stat.done}}</view>
+        <view class="kl">已完成</view>
+      </view>
+      <view class="ki">
+        <view class="kv num">{{stat.ontime}}%</view>
+        <view class="kl">完成率</view>
+      </view>
+    </view>
+
+    <view class="divider"></view>
+    <view class="stg" wx:for="{{stat.stages}}" wx:key="code">
+      <view class="stg-n">{{item.name}}</view>
+      <view class="bar grow" style="margin:0 16rpx">
+        <view class="{{item.pct>=100?'bar-fill bar-ok':'bar-fill'}}" style="width:{{item.pct}}%"></view>
+      </view>
+      <view class="tiny stg-v num">{{item.done}}/{{item.total}}</view>
+    </view>
+    <view wx:if="{{stat.stages.length===0}}" class="empty">当前身份没有分配节点</view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">我的节点</view>
+      <view class="card-sub" bindtap="toggle">{{onlyTodo?'只看未完成':'显示全部'}} ›</view>
+    </view>
+    <view wx:if="{{nodes.length===0}}" class="empty">没有待处理节点</view>
+    <view class="nd" wx:for="{{nodes}}" wx:key="k" data-no="{{item.no}}" bindtap="goDetail">
+      <view class="dot {{item.dotCls}}"></view>
+      <view class="grow" style="margin-left:14rpx">
+        <view class="row">
+          <text class="nd-no mono">{{item.no}}</text>
+          <text class="tiny" style="margin-left:10rpx">{{item.stageName}}</text>
+          <text class="tag {{item.isOut?'tag-out':'tag-own'}}" style="margin-left:10rpx">{{item.modeText}}</text>
+        </view>
+        <view class="nd-n ellipsis">{{item.name}}</view>
+      </view>
+      <view class="nd-r">
+        <view class="tag {{item.flagCls}}">{{item.flagTxt}}</view>
+        <view class="tiny" style="margin-top:4rpx">{{item.stText}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">我参与的模具</view>
+      <view class="card-sub">{{molds.length}} 套</view>
+    </view>
+    <view class="mm" wx:for="{{molds}}" wx:key="no" data-no="{{item.no}}" bindtap="goDetail">
+      <text class="mm-no mono">{{item.no}}</text>
+      <text class="mm-p ellipsis">{{item.part}}</text>
+      <view class="bar grow" style="margin:0 14rpx">
+        <view class="{{item.barCls}}" style="width:{{item.pct}}%"></view>
+      </view>
+      <text class="mm-v num">{{item.pct}}%</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="row-between" bindtap="goNew">
+      <view class="h3">新建模号</view>
+      <view class="tiny">主管 / 设计人员建档 ›</view>
+    </view>
+    <view class="divider"></view>
+    <view class="row-between" bindtap="goSuppliers">
+      <view class="h3">供应商名录</view>
+      <view class="tiny">采购 / 文员维护 ›</view>
+    </view>
+    <view class="divider"></view>
+    <view class="row-between" bindtap="goTeam">
+      <view class="h3">协作成员与权限</view>
+      <view class="tiny">›</view>
+    </view>
+    <view class="divider"></view>
+    <view class="row-between" bindtap="reset">
+      <view class="h3 c-er">重置演示数据</view>
+      <view class="tiny">恢复基线</view>
+    </view>
+  </view>
+
+  <!-- 页脚品牌：完整组合标志，作为"这是谁家的系统"的落款 -->
+  <view class="brandcard">
+    <image class="bc-logo" src="/assets/logo-full.png" mode="widthFix" />
+    <view class="bc-nm">松宝工模部</view>
+    <view class="bc-sb">SUNG POWER TOOLING · 模号进度协同 V1.0</view>
+  </view>
+
+</view>

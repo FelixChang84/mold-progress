@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模号进度跟踪台账 · 15 套模 / 7 人协同</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+--p:#1765AD;--pl:#EAF2FA;--p2:#0E4D80;
+--ok:#1D9E75;--okl:#E7F5F0;
+--wn:#BA7517;--wnl:#FBF2E1;
+--er:#D93F3F;--erl:#FCEBEA;
+--t1:#1A1A1A;--t2:#5C6066;--t3:#9BA0A6;
+--bg:#F4F5F7;--card:#fff;--line:#EBEDF0;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+background:#EDEFF2;color:var(--t1);font-size:13px;line-height:1.55;padding:26px 22px 60px}
+.app{max-width:1272px;margin:0 auto}
+
+/* ---------- 头部 ---------- */
+.top{display:flex;align-items:flex-end;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.top h1{font-size:20px;font-weight:700;letter-spacing:.4px}
+.top .meta{font-size:12px;color:#7A7F85;padding-bottom:2px}
+.top .sp{margin-left:auto;display:flex;gap:8px}
+.btn{border:.5px solid #D5D8DE;background:#fff;border-radius:8px;padding:6px 13px;
+font-size:12px;color:#3A4048;cursor:pointer;font-family:inherit}
+.btn:hover{background:#F6F8FA;border-color:#BFC4CC}
+.btn.pri{background:var(--p);border-color:var(--p);color:#fff}
+.btn.pri:hover{background:var(--p2)}
+
+/* ---------- 提示 ---------- */
+.alert{display:flex;gap:9px;background:var(--wnl);border-left:2.5px solid #E0A93E;
+border-radius:8px;padding:10px 13px;font-size:12px;color:#8A5A12;line-height:1.6;margin-bottom:16px}
+.alert b{font-weight:700}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}
+.kpi{background:#fff;border-radius:11px;padding:12px 14px;border:.5px solid var(--line)}
+.kpi .lb{font-size:11.5px;color:#8A9099;margin-bottom:5px;white-space:nowrap}
+.kpi .vl{font-size:21px;font-weight:700;letter-spacing:-.4px;white-space:nowrap}
+.kpi .vl small{font-size:11.5px;font-weight:500;color:#9BA0A6;margin-left:3px}
+.kpi.b .vl{color:var(--p)}.kpi.g .vl{color:var(--ok)}
+.kpi.r .vl{color:var(--er)}.kpi.w .vl{color:var(--wn)}
+
+/* ---------- 导航 ---------- */
+.nav{display:flex;gap:6px;position:sticky;top:0;z-index:30;background:#EDEFF2;
+padding:8px 0 10px;margin-bottom:4px;overflow-x:auto;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{font-size:12.5px;color:#4A5057;text-decoration:none;padding:6px 13px;border-radius:20px;
+background:#fff;border:.5px solid #E1E4E8;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.nav a:hover{background:var(--pl);color:var(--p);border-color:#C9DCF0}
+.nav a b{font-weight:600;color:var(--p);margin-right:4px}
+
+/* ---------- 区块 ---------- */
+.sec{margin-bottom:30px;scroll-margin-top:52px}
+.sh{display:flex;align-items:baseline;gap:9px;margin:0 0 11px 2px}
+.sh h2{font-size:15.5px;font-weight:700}
+.sh .n{font-size:11px;color:#fff;background:var(--p);border-radius:5px;
+padding:1px 6px;font-weight:600;letter-spacing:.5px}
+.sh .d{font-size:11.5px;color:#8A9099;margin-left:auto}
+
+/* ---------- 人员卡 ---------- */
+.people{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pc{background:#fff;border-radius:11px;padding:13px 14px;border:.5px solid var(--line);
+display:flex;flex-direction:column;gap:9px}
+.pc .hd{display:flex;align-items:center;gap:9px}
+.av{width:31px;height:31px;border-radius:9px;color:#fff;font-size:13px;font-weight:600;
+display:flex;align-items:center;justify-content:center;flex:0 0 31px}
+.pc .nm{font-size:13.5px;font-weight:600;line-height:1.25;white-space:nowrap}
+.pc .rl{font-size:11px;color:#8A9099;white-space:nowrap}
+.pc .cnt{margin-left:auto;text-align:right;font-size:11px;color:#8A9099;line-height:1.35;
+white-space:nowrap}
+.pc .cnt b{display:block;font-size:15px;font-weight:700;color:var(--p)}
+.pc .cnt b.z{color:#C3C7CD}
+.pc ul{list-style:none;display:flex;flex-direction:column;gap:3px}
+.pc li{font-size:11.5px;color:#5C6066;padding-left:11px;position:relative;line-height:1.5}
+.pc li::before{content:"";position:absolute;left:2px;top:7px;width:3px;height:3px;
+border-radius:50%;background:#C3C7CD}
+.pc .ft{margin-top:auto;border-top:.5px dashed #E6E9ED;padding-top:7px;
+font-size:11px;color:#8A9099;display:flex;gap:5px;flex-wrap:wrap}
+.pc .ft span{background:#F5F6F8;border-radius:4px;padding:1px 6px;color:#5C6066}
+
+/* ---------- 台账表 ---------- */
+.tbl{background:#fff;border-radius:11px;border:.5px solid var(--line);overflow-x:auto}
+.grp{display:flex;align-items:center;gap:8px;padding:7px 12px;background:#F7F8FA;
+border-bottom:.5px solid var(--line);font-size:11.5px;color:#5C6066;min-width:1080px}
+.grp b{font-size:12px;color:#2A2E33;font-weight:600;letter-spacing:.3px}
+.grp .tags{display:flex;gap:5px;margin-left:auto;align-items:center}
+.grp .tg{background:#fff;border:.5px solid #E1E4E8;border-radius:4px;padding:0 6px;
+font-size:10.5px;color:#7A7F85}
+.grp .pv{font-weight:700;color:var(--p);font-size:11.5px}
+.row{display:grid;grid-template-columns:100px 1.12fr 52px 50px 104px 44px 100px 128px 78px 62px 20px;
+grid-template-areas:"no part mat cav tpl rev stage pg t0 chip car";
+align-items:center;gap:8px;padding:8px 12px;border-bottom:.5px solid var(--line);
+font-size:12.5px;cursor:pointer;min-width:1080px}
+.c-no{grid-area:no}.c-part{grid-area:part}.matc{grid-area:mat}.cavc{grid-area:cav}
+.tplc{grid-area:tpl}.revc{grid-area:rev}.c-stage{grid-area:stage}.c-pg{grid-area:pg}
+.c-t0{grid-area:t0}.chipc{grid-area:chip}.car{grid-area:car}
+.sub{display:none}
+.row:hover{background:#FAFBFC}
+.row.hd{background:#fff;font-size:11px;color:#8A9099;font-weight:600;cursor:default;
+padding-top:6px;padding-bottom:6px;border-bottom:.5px solid #E6E9ED}
+.row.hd:hover{background:#fff}
+.no{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;color:var(--p);
+letter-spacing:.2px;display:flex;align-items:center;gap:4px}
+.no .hr{width:5px;height:5px;border-radius:50%;background:#E0A93E;flex:0 0 5px}
+.part{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.matc,.cavc{color:#5C6066;font-size:12px}
+.tpl{font-size:10.5px;border-radius:4px;padding:1px 5px;display:inline-block;
+white-space:nowrap;text-align:center}
+.tpl.A{background:var(--pl);color:var(--p)}
+.tpl.B{background:var(--erl);color:var(--er)}
+.tpl.C{background:#F1EDFB;color:#6E56CF}
+.rev{font-size:11px;color:#8A9099;text-align:center}
+.stage{font-size:12px;color:#3A4048}
+.stage em{font-style:normal;color:#9BA0A6;font-size:11px}
+.pg{display:flex;align-items:center;gap:7px}
+.pg .bar{flex:1;height:5px;background:#EDEFF2;border-radius:3px;overflow:hidden}
+.pg .bar i{display:block;height:100%;border-radius:3px;background:var(--p)}
+.pg .bar i.ok{background:var(--ok)}
+.pg .bar i.wn{background:var(--wn)}
+.pg .pc2{font-size:11px;font-weight:600;color:#5C6066;min-width:30px;text-align:right}
+.dt2{font-size:11.5px;color:#5C6066;font-variant-numeric:tabular-nums}
+.chip{font-size:10.5px;border-radius:4px;padding:1.5px 6px;display:inline-block;
+white-space:nowrap;font-weight:500}
+.chip.run{background:var(--pl);color:var(--p)}
+.chip.done{background:var(--okl);color:#15805C}
+.chip.wait{background:#F2F3F5;color:#8A9099}
+.chip.blk{background:var(--erl);color:var(--er)}
+.car{color:#BFC4CC;font-size:10px;text-align:center;transition:transform .16s}
+.row.op .car{transform:rotate(180deg);color:var(--p)}
+
+/* ---------- 展开明细 ---------- */
+.dtl{display:none;background:#FBFCFD;border-bottom:.5px solid var(--line);
+padding:11px 14px 14px 14px;min-width:1080px}
+.dtl.on{display:block}
+.dnote{font-size:11.5px;color:#5C6066;background:#fff;border:.5px solid var(--line);
+border-radius:8px;padding:8px 11px;margin-bottom:11px;line-height:1.65;display:flex;
+gap:8px;flex-wrap:wrap}
+.dnote b{color:#2A2E33}
+.dnote .sep{color:#D5D8DE}
+.owners{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:9px}
+.ow{background:#fff;border:.5px solid var(--line);border-radius:9px;padding:9px 10px}
+.owh{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:12px;font-weight:600}
+.owh .av{width:20px;height:20px;border-radius:6px;font-size:10.5px;flex:0 0 20px}
+.owh em{font-style:normal;font-size:10.5px;color:#9BA0A6;font-weight:400}
+.owh b{margin-left:auto;font-size:10.5px;font-weight:600;color:#9BA0A6}
+.nd{display:flex;align-items:center;gap:7px;padding:3.5px 6px;border-radius:6px;
+cursor:pointer;font-size:11.5px}
+.nd:hover{background:#F4F6F9}
+.nd i{width:7px;height:7px;border-radius:50%;flex:0 0 7px;background:#D5D8DE}
+.nd .nm2{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nd .dd{font-size:10.5px;color:#9BA0A6;font-variant-numeric:tabular-nums}
+.nd.s-doing i{background:var(--p);box-shadow:0 0 0 3px rgba(23,101,173,.14)}
+.nd.s-doing .nm2{color:var(--p);font-weight:600}
+.nd.s-done i{background:var(--ok)}
+.nd.s-done .nm2{color:#9BA0A6}
+.nd.s-blocked i{background:var(--er);box-shadow:0 0 0 3px rgba(217,63,63,.14)}
+.nd.s-blocked .nm2{color:var(--er);font-weight:600}
+.nd.s-blocked{background:var(--erl)}
+.legend{display:flex;gap:14px;font-size:11px;color:#8A9099;margin-top:10px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:7px;height:7px;border-radius:50%}
+
+/* ---------- 热流道 ---------- */
+.hr-tbl{background:#fff;border-radius:11px;border:.5px solid var(--line);overflow-x:auto}
+.hrow{display:grid;grid-template-columns:100px 1.25fr 172px 1.05fr 88px 122px;
+grid-template-areas:"no hn dots cur st who";
+gap:8px;padding:9px 12px;border-bottom:.5px solid var(--line);font-size:12px;align-items:center;
+min-width:900px}
+.hno{grid-area:no;font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;
+color:var(--p);letter-spacing:.2px}
+.hhn{grid-area:hn}.hdots{grid-area:dots}.hcur{grid-area:cur}
+.hstc{grid-area:st}.hwho{grid-area:who}
+.hrow.hd{background:#fff;font-size:11px;color:#8A9099;font-weight:600;border-bottom:.5px solid #E6E9ED}
+.hrow:last-child{border-bottom:0}
+.dots{display:flex;gap:4px;align-items:center}
+.dots u{width:15px;height:6px;border-radius:2px;background:#DFE3E8;text-decoration:none;
+position:relative;cursor:help}
+.dots u.d{background:var(--ok)}
+.dots u.c{background:var(--p);box-shadow:0 0 0 2px rgba(23,101,173,.18)}
+.dots u.b{background:var(--er);box-shadow:0 0 0 2px rgba(217,63,63,.18)}
+.hn{font-size:11.5px;color:#5C6066}
+.hn b{color:#2A2E33;font-weight:600}
+.hn .due{font-size:10.5px;background:#F2F4F7;color:#5C6066;border-radius:4px;
+padding:1px 5px;margin-left:6px;white-space:nowrap}
+.hst{font-size:10.5px;border-radius:4px;padding:1.5px 6px;display:inline-block}
+.hst.run{background:var(--pl);color:var(--p)}
+.hst.done{background:var(--okl);color:#15805C}
+.hst.wait{background:#F2F3F5;color:#8A9099}
+.hst.blk{background:var(--erl);color:var(--er)}
+.who{font-size:11.5px;color:#3A4048}
+.who em{font-style:normal;color:#9BA0A6}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}
+.fl{background:#fff;border:.5px solid var(--line);border-radius:9px;padding:10px 12px}
+.fl .h{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.fl .cd{font-size:10px;font-weight:700;color:#fff;background:var(--p);border-radius:4px;padding:0 5px}
+.fl .t{font-size:12px;font-weight:600}
+.fl .b{font-size:11px;color:#7A7F85;line-height:1.6}
+.fl .o{font-size:10.5px;color:var(--p);margin-top:5px}
+
+/* ---------- 说明 ---------- */
+.doc{background:#fff;border-radius:11px;border:.5px solid var(--line);padding:16px 18px}
+.doc h3{font-size:13px;font-weight:700;margin:14px 0 6px}
+.doc h3:first-child{margin-top:0}
+.doc ul{list-style:none;display:flex;flex-direction:column;gap:5px}
+.doc li{font-size:12px;color:#5C6066;padding-left:13px;position:relative;line-height:1.7}
+.doc li::before{content:"";position:absolute;left:3px;top:8px;width:4px;height:4px;
+border-radius:50%;background:#C9CDD4}
+.doc li b{color:#2A2E33;font-weight:600}
+.doc code{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#F4F6F8;
+border-radius:3px;padding:1px 4px;color:#0E4D80}
+.todo{background:var(--wnl);border-radius:9px;padding:11px 13px;margin-top:12px}
+.todo .h{font-size:12px;font-weight:700;color:#8A5A12;margin-bottom:6px}
+.todo ol{margin-left:16px;font-size:11.5px;color:#8A5A12;line-height:1.85}
+
+@media (max-width:1180px){
+  .people{grid-template-columns:repeat(2,1fr)}
+  .kpis{grid-template-columns:repeat(3,1fr)}
+  .flow{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:980px){
+  .row,.grp,.dtl,.hrow{min-width:0}
+  .row{grid-template-columns:1fr 84px 18px;
+    grid-template-areas:"no chip car" "part part car" "stage t0 car" "pg pg car";
+    gap:3px 8px;padding:10px 12px;align-items:start}
+  .row.hd{display:none}
+  .matc,.cavc,.tplc,.revc{display:none}
+  .sub{display:block;font-size:11px;color:#9BA0A6;font-weight:400;margin-top:1px}
+  .part{white-space:normal}
+  .c-stage{align-self:center}
+  .c-t0{text-align:right;align-self:center}
+  .c-t0::before{content:"T0 ";color:#C3C7CD;font-size:10px}
+  .hrow{grid-template-columns:1fr auto;
+    grid-template-areas:"no st" "hn hn" "dots dots" "cur who";gap:4px 10px}
+  .hrow.hd{display:none}
+  .hwho{text-align:right}
+}
+@media (max-width:700px){
+  body{padding:16px 12px 40px}
+  .top h1{font-size:17px}
+  .people{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .owners{grid-template-columns:1fr}
+}
+@media (max-width:460px){
+  .flow{grid-template-columns:1fr}
+}
+
+@media print{
+  body{background:#fff;padding:0}
+  .nav,.top .sp,.legend{display:none}
+  .dtl{display:block!important}
+  .row{cursor:default}
+  .sec{break-inside:auto;page-break-inside:auto}
+  .tbl,.hr-tbl,.doc{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="top">
+  <h1>模号进度跟踪台账</h1>
+  <div class="meta">6 个产品编号 · 15 套模 · 7 人协同 · 基准日 2026-11-30</div>
+  <div class="sp">
+    <button class="btn" id="reset">恢复初始基线</button>
+    <button class="btn pri" id="print">打印 / 导出</button>
+  </div>
+</div>
+
+<div class="alert">
+  <div><b>读法：</b>表里的「计划日期」由各模排期自动推算，「进度」由节点完成情况算出，不是手填百分比。
+  初始状态按计划日期与基准日推得（早于今天=已完成，等于今天=进行中），<b>属初始基线</b>，请在确认会上按实际逐项校正 —— 点节点圆点即可切换状态，改完自动重算进度，刷新不丢。</div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="nav">
+  <a href="#s1"><b>01</b>分工与节点</a>
+  <a href="#s2"><b>02</b>模号台账</a>
+  <a href="#s3"><b>03</b>热流道外发</a>
+  <a href="#s4"><b>04</b>口径与待确认</a>
+</div>
+
+<!-- ================= 01 ================= -->
+<div class="sec" id="s1">
+  <div class="sh"><span class="n">01</span><h2>人员职责与任务节点</h2>
+    <span class="d">数字为本批次 15 套模中该人未完成的节点数</span></div>
+  <div class="people" id="people"></div>
+</div>
+
+<!-- ================= 02 ================= -->
+<div class="sec" id="s2">
+  <div class="sh"><span class="n">02</span><h2>按模号的进度台账</h2>
+    <span class="d">点行展开 · 展开后点节点圆点改状态</span></div>
+  <div class="tbl" id="tbl"></div>
+  <div class="legend">
+    <span><i style="background:#D5D8DE"></i>未开始</span>
+    <span><i style="background:#1765AD"></i>进行中</span>
+    <span><i style="background:#1D9E75"></i>已完成</span>
+    <span><i style="background:#D93F3F"></i>阻塞（须填原因与责任方）</span>
+    <span style="color:#C3C7CD">A 新开模 · B 外发开模 · C 共用/改制</span>
+  </div>
+</div>
+
+<!-- ================= 03 ================= -->
+<div class="sec" id="s3">
+  <div class="sh"><span class="n">03</span><h2>热流道外发进度</h2>
+    <span class="d">初判 SP26129–SP26135 共 7 套需热流道（1×8 多腔）</span></div>
+  <div class="flow" id="flow"></div>
+  <div class="hr-tbl" id="hrtbl"></div>
+</div>
+
+<!-- ================= 04 ================= -->
+<div class="sec" id="s4">
+  <div class="sh"><span class="n">04</span><h2>统计口径与待确认项</h2></div>
+  <div class="doc">
+    <h3>进度怎么算</h3>
+    <ul>
+      <li>每套模节点数：A 新开模 26 个、B 外发开模 15 个、C 共用/改制 14 个，按模板自动生成，不手填。</li>
+      <li>单模进度 =（已完成 ×1 + 进行中 ×0.5）÷ 节点总数。当前阶段 = 第一个未完成节点所属阶段。</li>
+      <li>计划日期 = 开工日 + 节点偏移天数（自然日）。改开工日，全表节点日期与 T0 自动顺延。</li>
+      <li>逾期判定：计划日期 &lt; 基准日且状态未完成。<b>不区分“已完工但未报”</b>，所以逾期必须人工核实后再问责。</li>
+    </ul>
+    <h3>三类模板为什么分开</h3>
+    <ul>
+      <li><b>A 新开模</b>（10 套）：设计→采购→编程→加工→装配→T0 全链自制，节点最全。</li>
+      <li><b>B 外发开模</b>（SP26129、SP26135）：设计图仍本厂出，开模外发。本厂保留<b>技术交底、过程巡检、回厂验收</b>三个卡点，热流道随模由外发厂配套，本厂只确认点位与验收。</li>
+      <li><b>C 共用/改制</b>（SP26128、SP26130、SP26136）：前模镶件与 SP26097 通用、模胚与 SP26106/107/26110 共用，省掉 3D 设计与钢料采购，节点压到 14 个，周期约 1 个月。</li>
+    </ul>
+    <h3>修模次数</h3>
+    <ul>
+      <li>本批 15 套均为 <code>R0</code>（首开）。二次修模不改模号，走 <code>mold.current_revision + 1</code>，新增一次修模记录，节点只追加不覆盖。</li>
+      <li>台账里「修模」列显示 <code>R0</code> 即首开；出现 <code>R1/R2</code> 说明该模已进入修模轮次，历史轮次的节点与工时保留可查。</li>
+    </ul>
+    <div class="todo">
+      <div class="h">需要你确认的 6 项（直接影响台账数字，不确认也能先用）</div>
+      <ol>
+        <li>各模<b>实际开工日</b>：现按三批（11-10 / 11-17 / 11-24）排，需按车间实际改。</li>
+        <li><b>热流道范围</b>：现按 1×8 多腔判为需热流道，共 7 套；1×4 与 1×2 按大水口处理。若 SP26137–142 也要热流道，告诉我加。</li>
+        <li><b>模胚规格</b>：现按穴数给建议值（1×2→2530、1×4→3035、1×8→3540），原表该列为空。</li>
+        <li><b>外发开模厂</b>：SP26129、SP26135 的外发厂名称与合同交期未定，台账里先留“待定”。</li>
+        <li><b>单重 / 水口</b>：原表这两列整列为空，无法判断浇口形式，需补。</li>
+        <li><b>节点偏移天数</b>：现按常规节奏设（设计 12 天、钢料 14 天、模胚 22 天、加工 14 天），你们实际周期不同就改 <code>TPL</code> 里的 off 值。</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+/* ============ 基础 ============ */
+var TODAY = '2026-11-30';
+var KEY = 'moldtrack_20261130_v1';
+
+function fmt(d){
+  var y=d.getFullYear(), m=('0'+(d.getMonth()+1)).slice(-2), dd=('0'+d.getDate()).slice(-2);
+  return y+'-'+m+'-'+dd;
+}
+function addDays(s,n){
+  var p=s.split('-'), d=new Date(+p[0], +p[1]-1, +p[2]);
+  d.setDate(d.getDate()+n); return fmt(d);
+}
+function md(s){ return s.slice(5).replace('-','/'); }
+function diffDays(a,b){
+  var pa=a.split('-'), pb=b.split('-');
+  var da=new Date(+pa[0],+pa[1]-1,+pa[2]), db=new Date(+pb[0],+pb[1]-1,+pb[2]);
+  return Math.round((db-da)/86400000);
+}
+
+/* ============ 人员 ============ */
+var P = {
+  tang:{n:'唐明姚',r:'工模主管',c:'#1765AD',
+    d:['模具立项、排期与 T0 承诺','模胚 / 热流道 / 外发开模审批','试模放行、验收判定与结案签核']},
+  zhang:{n:'张福辉',r:'设计组长',c:'#6E56CF',
+    d:['结构方案、浇注系统与热流道点位','3D/2D 出图与审图签署','设变控制、外发设计技术交底']},
+  he:{n:'何家俊',r:'设计助理',c:'#9B7BE0',
+    d:['拆图、零件图、BOM、钢料清单','图纸下发与版本登记、图档归档','镶件借用清单、采购申请编制']},
+  zhangys:{n:'张玉诗',r:'文员',c:'#4A8FA8',
+    d:['台账建档：模号 / 穴数 / 材质 / 模胚规格','外发单据登记、对账、验收单归档','每日进度更新、逾期提醒、周报']},
+  zhu:{n:'朱超',r:'CNC 编程',c:'#C2853A',
+    d:['CNC 工艺路线与加工工时评估','粗 / 精加工程式编制与下发','电极（铜公）设计、程式变更']},
+  luo:{n:'罗丽青',r:'采购',c:'#1D9E75',
+    d:['钢料 / 标准件 / 热流道 / 外协询价下单','交期跟催、到货检验、异常索赔','外发对账与付款资料']},
+  zhou:{n:'周奇',r:'钳工组长',c:'#C4622D',
+    d:['模胚回厂验收、零件齐套检查','装配配模、飞模、试模跟机','热流道安装接线试压、整改交付']}
+};
+var PORDER = ['tang','zhang','he','zhangys','zhu','luo','zhou'];
+
+/* ============ 工艺模板 ============ */
+/* [code, 节点名, 责任人, 开工后第几天, 阶段] */
+var TPL = {
+  A:{name:'新开模', nodes:[
+    ['L1','建档 · 排期录入','zhangys',0,'立项'],
+    ['L2','立项评审 · T0 承诺','tang',1,'立项'],
+    ['L3','模胚 / 热流道外发审批','tang',2,'立项'],
+    ['D1','结构方案 · 热流道点位确认','zhang',3,'设计'],
+    ['D2','拆图 / BOM / 钢料清单','he',5,'设计'],
+    ['D3','3D 设计完成','zhang',10,'设计'],
+    ['D4','2D 出图 · 审图签署','zhang',12,'设计'],
+    ['D5','图纸下发（加工 / 采购 / 外协）','he',12,'设计'],
+    ['P1','钢料 · 标准件询价下单','luo',13,'采购'],
+    ['P2','热流道询价 · 下单','luo',13,'采购'],
+    ['P3','模胚外发下单','luo',13,'采购'],
+    ['C1','CNC 工艺路线 · 工时评估','zhu',13,'编程'],
+    ['C2','粗加工程式下发','zhu',16,'编程'],
+    ['C3','电极（铜公）设计','zhu',21,'编程'],
+    ['C4','精加工程式下发','zhu',25,'编程'],
+    ['P4','钢料到货检验','luo',27,'采购'],
+    ['M1','零件加工（CNC/EDM/线割/省模）','zhou',27,'加工'],
+    ['M2','模胚回厂验收','zhou',35,'加工'],
+    ['P5','热流道到货验收','luo',41,'采购'],
+    ['M3','零件齐套检查','zhou',41,'加工'],
+    ['M4','装配 · 配模','zhou',45,'装配'],
+    ['M5','热流道安装 · 接线 · 试压','zhou',48,'装配'],
+    ['M6','飞模','zhou',51,'试模'],
+    ['T1','试模 T0','tang',53,'试模'],
+    ['T2','整改','zhou',56,'试模'],
+    ['T3','结案 · 归档','zhangys',59,'结案']
+  ]},
+  B:{name:'外发开模', nodes:[
+    ['L1','建档 · 排期录入','zhangys',0,'立项'],
+    ['L2','立项评审 · T0 承诺','tang',1,'立项'],
+    ['L3','外发厂选定 · 外发审批','tang',3,'立项'],
+    ['P1','外发询价比价（≥3 家）','luo',5,'采购'],
+    ['D1','技术交底 · 热流道点位确认','zhang',6,'设计'],
+    ['D2','图档移交 · 版本登记','he',9,'设计'],
+    ['P2','外发合同 · 下单','luo',10,'采购'],
+    ['P3','热流道（随模）下单确认','luo',12,'采购'],
+    ['B1','过程巡检（开粗 / 精加工节点）','zhou',22,'加工'],
+    ['B2','外发交期周检 · 跟催','luo',30,'加工'],
+    ['B3','回厂验收（合模 / 热流道试压）','zhou',38,'装配'],
+    ['B4','热流道安装 · 接线 · 试压','zhou',40,'装配'],
+    ['T1','试模 T0','tang',45,'试模'],
+    ['T2','整改 · 索赔认定','zhou',48,'试模'],
+    ['T3','结案 · 归档 · 对账','zhangys',52,'结案']
+  ]},
+  C:{name:'共用/改制', nodes:[
+    ['L1','建档 · 排期录入','zhangys',0,'立项'],
+    ['L2','共用可行性确认（镶件通用性）','zhang',2,'设计'],
+    ['L3','共用 / 改制方案审批','tang',3,'立项'],
+    ['D1','镶件借用清单 · 图纸核对','he',4,'设计'],
+    ['D2','设变图 / 改制图出图','zhang',7,'设计'],
+    ['P1','补料 · 标准件询价下单','luo',8,'采购'],
+    ['P2','模胚改制外发（如有）','luo',8,'采购'],
+    ['C1','改制件程式 · 电极修整','zhu',9,'编程'],
+    ['M1','模胚改制 · 镶件配入','zhou',13,'加工'],
+    ['M2','零件齐套检查','zhou',19,'加工'],
+    ['M3','装配 · 配模','zhou',21,'装配'],
+    ['M4','飞模','zhou',25,'试模'],
+    ['T1','试模 T0','tang',27,'试模'],
+    ['T3','结案 · 归档','zhangys',31,'结案']
+  ]}
+};
+
+/* ============ 模号（源自原始台账图片） ============ */
+/* no, 部件, 产品编号, 材质, 穴数, 模板, 开工日, 模胚规格（建议）, 备注 */
+var MOLDS = [
+  {no:'SP26128', part:'上盖浴具', prod:'DM1390', mat:'ABS', cav:'1×2', tpl:'C', start:'2026-11-10', base:'2530',
+   note:'共用 SP26106 / SP26107 模胚；前模镶件与 SP26097 通用；被 SP26136 共用'},
+  {no:'SP26129', part:'上盖', prod:'DF288', mat:'ABS', cav:'1×8', tpl:'B', start:'2026-11-10', base:'3540',
+   note:'外发开模；热流道随模由外发厂配套'},
+  {no:'SP26130', part:'密封盖', prod:'DF288', mat:'PE', cav:'1×8', tpl:'C', start:'2026-11-17', base:'3540',
+   note:'共用 SP26110 模胚'},
+  {no:'SP26131', part:'中束外壳', prod:'DF288', mat:'PP', cav:'1×8', tpl:'A', start:'2026-11-17', base:'3540', note:'新开模'},
+  {no:'SP26132', part:'螺杆料杯', prod:'DF288', mat:'POM', cav:'1×8', tpl:'A', start:'2026-11-17', base:'3540', note:'新开模'},
+  {no:'SP26133', part:'料杯推板', prod:'DF288', mat:'PP', cav:'1×8', tpl:'A', start:'2026-11-17', base:'3540', note:'新开模'},
+  {no:'SP26134', part:'旋转底座', prod:'DF288', mat:'PP', cav:'1×8', tpl:'A', start:'2026-11-17', base:'3540', note:'新开模'},
+  {no:'SP26135', part:'下底', prod:'DF288', mat:'ABS', cav:'1×8', tpl:'B', start:'2026-11-12', base:'3540',
+   note:'外发开模；热流道随模由外发厂配套'},
+  {no:'SP26136', part:'下底浴具', prod:'DM1284', mat:'ABS', cav:'1×2', tpl:'C', start:'2026-11-11', base:'2530',
+   note:'共用 SP26128 模胚；前模镶件与 SP26097 通用'},
+  {no:'SP26137', part:'十字面板', prod:'DZ18080', mat:'ABS', cav:'1×4', tpl:'A', start:'2026-11-24', base:'3035', note:'新开模'},
+  {no:'SP26138', part:'十字底板', prod:'DZ18080', mat:'ABS', cav:'1×4', tpl:'A', start:'2026-11-24', base:'3035', note:'新开模'},
+  {no:'SP26139', part:'T字面板', prod:'DZ18081', mat:'ABS', cav:'1×4', tpl:'A', start:'2026-11-24', base:'3035', note:'新开模'},
+  {no:'SP26140', part:'T字底板', prod:'DZ18081', mat:'ABS', cav:'1×4', tpl:'A', start:'2026-11-24', base:'3035', note:'新开模'},
+  {no:'SP26141', part:'L字面板', prod:'DZ18082', mat:'ABS', cav:'1×4', tpl:'A', start:'2026-11-24', base:'3035', note:'新开模'},
+  {no:'SP26142', part:'L字底板', prod:'DZ18082', mat:'ABS', cav:'1×4', tpl:'A', start:'2026-11-24', base:'3035', note:'新开模'}
+];
+
+/* ============ 热流道（初判 1×8 共 7 套） ============ */
+var HR_STAGES = ['HR1 选型点位','HR2 询价下单','HR3 供应商签图','HR4 制造跟催',
+                 'HR5 到货验收','HR6 安装试压','HR7 试模验证','HR8 异常对账'];
+var HR = {
+  'SP26129':{cur:1, st:'run', main:'luo', co:'zhang', due:'2026-12-18', note:'随模外发，2 家已报价，待补第 3 家'},
+  'SP26130':{cur:0, st:'wait', main:'zhang', co:'luo', due:'2026-12-04', note:'计划 12-02 启动点位确认'},
+  'SP26131':{cur:0, st:'run', main:'zhang', co:'he', due:'2026-12-28', note:'进胶点待客户确认，暂按 8 点针阀'},
+  'SP26132':{cur:1, st:'run', main:'luo', co:'zhang', due:'2026-12-28', note:'3 家报价中，12-04 定标'},
+  'SP26133':{cur:0, st:'wait', main:'zhang', co:'luo', due:'2026-12-28', note:'计划 12-03 启动点位确认'},
+  'SP26134':{cur:0, st:'wait', main:'zhang', co:'luo', due:'2026-12-28', note:'计划 12-03 启动点位确认'},
+  'SP26135':{cur:0, st:'blk', main:'zhang', co:'tang', due:'2026-12-20', note:'客户未确认进胶点，阻塞已升级唐明姚'}
+};
+
+/* ============ 状态 ============ */
+var ST = {};
+function nodeList(m){
+  return TPL[m.tpl].nodes.map(function(a){
+    return {key:m.no+'#'+a[0], code:a[0], name:a[1], owner:a[2], off:a[3],
+            stage:a[4], date:addDays(m.start, a[3])};
+  }).sort(function(x,y){ return x.off-y.off || (x.code<y.code?-1:1); });
+}
+var ALLN = [];
+MOLDS.forEach(function(m){ nodeList(m).forEach(function(n){ n.mold=m; ALLN.push(n); }); });
+
+function seed(){
+  var s={};
+  ALLN.forEach(function(n){
+    if(n.date < TODAY) s[n.key]='done';
+    else if(n.date === TODAY) s[n.key]='doing';
+    else s[n.key]='todo';
+  });
+  return s;
+}
+try{ ST = JSON.parse(localStorage.getItem(KEY)||'null') || seed(); }catch(e){ ST = seed(); }
+Object.keys(seed()).forEach(function(k){ if(!ST[k]) ST[k]='todo'; });
+
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(ST)); }catch(e){} }
+
+function moldStat(m){
+  var ns = nodeList(m), done=0, doing=0, blk=0, over=0, cur=null;
+  ns.forEach(function(n){
+    var s = ST[n.key]||'todo';
+    if(s==='done') done++;
+    else { if(!cur) cur=n; if(s==='doing') doing++; if(s==='blocked') blk++; }
+    if(s!=='done' && n.date < TODAY) over++;
+  });
+  var pct = Math.round((done + doing*0.5)/ns.length*100);
+  var st = blk?'blk':(done===ns.length?'done':(done>0||doing>0?'run':'wait'));
+  return {ns:ns, done:done, doing:doing, blk:blk, over:over,
+          cur:cur, pct:pct, st:st, t0:ns[ns.length-1].date};
+}
+
+/* ============ 渲染 KPI ============ */
+function renderKpi(){
+  var total=MOLDS.length, run=0, wait=0, fin=0, over=0, blk=0, psum=0;
+  MOLDS.forEach(function(m){
+    var s=moldStat(m); psum+=s.pct;
+    if(s.st==='run') run++; else if(s.st==='wait') wait++;
+    else if(s.st==='done') fin++;
+    over+=s.over; if(s.blk) blk++;
+  });
+  var hrRun=0; Object.keys(HR).forEach(function(k){ if(HR[k].st!=='wait') hrRun++; });
+  var items=[
+    ['模号总数', total, '套', 'b', '6 个产品编号'],
+    ['在制', run, '套', 'b', '节点推进中'],
+    ['待开工', wait, '套', '', '首节点未启动'],
+    ['平均进度', Math.round(psum/total), '%', 'g', '按节点加权'],
+    ['逾期节点', over, '个', over?'r':'', '计划日 &lt; 基准日'],
+    ['热流道在途', hrRun, '套', 'w', '共 7 套需外发']
+  ];
+  document.getElementById('kpis').innerHTML = items.map(function(a){
+    return '<div class="kpi '+(a[3]||'')+'"><div class="lb">'+a[0]+'</div><div class="vl">'+
+      a[1]+'<small>'+a[2]+'</small></div></div>';
+  }).join('');
+}
+
+/* ============ 渲染人员卡 ============ */
+function renderPeople(){
+  var html = PORDER.map(function(pid){
+    var p=P[pid], todo=0, over=0, week=0, soon=null;
+    ALLN.forEach(function(n){
+      if(n.owner!==pid) return;
+      var s=ST[n.key]||'todo';
+      if(s==='done') return;
+      todo++;
+      if(n.date < TODAY) over++;
+      if(n.date>=TODAY && diffDays(TODAY,n.date)<=7) week++;
+      if(!soon || n.date<soon) soon=n.date;
+    });
+    var ft='<span>'+p.r+'</span>';
+    if(over) ft+='<span style="background:#FCEBEA;color:#D93F3F">逾期 '+over+'</span>';
+    else if(week) ft+='<span style="background:#EAF2FA;color:#1765AD">本周到期 '+week+'</span>';
+    else ft+='<span>近 7 天无到期</span>';
+    if(soon) ft+='<span>最早 '+md(soon)+'</span>';
+    return '<div class="pc">'+
+      '<div class="hd"><div class="av" style="background:'+p.c+'">'+p.n.slice(0,1)+'</div>'+
+      '<div><div class="nm">'+p.n+'</div><div class="rl">'+p.r+'</div></div>'+
+      '<div class="cnt"><b class="'+(todo?'':'z')+'">'+todo+'</b>待办节点</div></div>'+
+      '<ul>'+p.d.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'+
+      '<div class="ft">'+ft+'</div></div>';
+  }).join('');
+  document.getElementById('people').innerHTML = html;
+}
+
+/* ============ 渲染台账 ============ */
+function renderTable(){
+  var groups={}, order=[];
+  MOLDS.forEach(function(m){
+    if(!groups[m.prod]){ groups[m.prod]=[]; order.push(m.prod); }
+    groups[m.prod].push(m);
+  });
+  var html='';
+  html+='<div class="row hd"><div>模号</div><div>部件名称</div><div>材质</div><div>穴数</div>'+
+        '<div>工艺模板</div><div>修模</div><div>当前阶段</div><div>进度</div><div>计划 T0</div>'+
+        '<div>状态</div><div></div></div>';
+
+  order.forEach(function(prod){
+    var list=groups[prod], pv=0;
+    list.forEach(function(m){ pv+=moldStat(m).pct; });
+    pv=Math.round(pv/list.length);
+    html+='<div class="grp"><b>'+prod+'</b>'+
+      '<span>'+list.map(function(m){return m.part;}).join(' · ')+'</span>'+
+      '<div class="tags"><span class="tg">'+list.length+' 套</span>'+
+      '<span class="pv">'+pv+'%</span></div></div>';
+
+    list.forEach(function(m){
+      var s=moldStat(m);
+      var cls = s.st==='run'?'run':s.st==='done'?'done':s.st==='blk'?'blk':'wait';
+      var txt = s.st==='run'?'在制':s.st==='done'?'已完成':s.st==='blk'?'阻塞':'待开工';
+      var stageTxt = s.cur ? s.cur.stage : '已结案';
+      var stageSub = s.cur ? md(s.cur.date) : '';
+      var barCls = s.over ? 'wn' : (s.pct>=100?'ok':'');
+      var hasHR = !!HR[m.no];
+      html+='<div class="row" data-no="'+m.no+'">'+
+        '<div class="no c-no">'+m.no+(hasHR?'<span class="hr" title="需热流道外发"></span>':'')+'</div>'+
+        '<div class="part c-part" title="'+m.note+'">'+m.part+
+          '<span class="sub">'+m.mat+' · '+m.cav+' · '+m.tpl+' '+TPL[m.tpl].name+' · R0</span></div>'+
+        '<div class="matc">'+m.mat+'</div>'+
+        '<div class="cavc">'+m.cav+'</div>'+
+        '<div class="tplc"><span class="tpl '+m.tpl+'">'+m.tpl+' '+TPL[m.tpl].name+'</span></div>'+
+        '<div class="revc">R0</div>'+
+        '<div class="stage c-stage">'+stageTxt+' <em>'+stageSub+'</em></div>'+
+        '<div class="pg c-pg"><div class="bar"><i class="'+barCls+'" style="width:'+s.pct+'%"></i></div>'+
+          '<div class="pc2">'+s.pct+'%</div></div>'+
+        '<div class="dt2 c-t0">'+md(s.t0)+'</div>'+
+        '<div class="chipc"><span class="chip '+cls+'">'+txt+'</span></div>'+
+        '<div class="car">▼</div></div>'+
+        '<div class="dtl" id="d-'+m.no+'">'+detail(m,s)+'</div>';
+    });
+  });
+  document.getElementById('tbl').innerHTML = html;
+}
+
+function detail(m,s){
+  var head='<div class="dnote"><b>'+m.no+'</b><span class="sep">|</span>'+m.part+
+    '<span class="sep">|</span>'+m.prod+' · '+m.mat+' · '+m.cav+
+    '<span class="sep">|</span>模胚建议 '+m.base+'(待确认)'+
+    '<span class="sep">|</span>计划 '+md(m.start)+' → '+md(s.t0)+'（'+diffDays(m.start,s.t0)+' 天）'+
+    '<span class="sep">|</span>'+m.note+'</div>';
+
+  var blocks=PORDER.map(function(pid){
+    var ns=s.ns.filter(function(n){return n.owner===pid;});
+    if(!ns.length) return '';
+    var todo=ns.filter(function(n){return (ST[n.key]||'todo')!=='done';}).length;
+    var p=P[pid];
+    return '<div class="ow"><div class="owh"><div class="av" style="background:'+p.c+'">'+
+      p.n.slice(0,1)+'</div>'+p.n+'<em>'+p.r+'</em><b>'+todo+'/'+ns.length+'</b></div>'+
+      ns.map(function(n){
+        var st=ST[n.key]||'todo';
+        return '<div class="nd s-'+st+'" data-k="'+n.key+'" title="点击切换：未开始 → 进行中 → 已完成 → 阻塞">'+
+          '<i></i><span class="nm2">'+n.name+'</span><span class="dd">'+md(n.date)+'</span></div>';
+      }).join('')+'</div>';
+  }).join('');
+
+  return head+'<div class="owners">'+blocks+'</div>';
+}
+
+/* ============ 渲染热流道 ============ */
+function renderHR(){
+  document.getElementById('flow').innerHTML = HR_STAGES.map(function(s,i){
+    var owner, out;
+    if(i===0){ owner='张福辉 主 / 何家俊 协'; out='输出：点位图 · 型号规格'; }
+    else if(i===1){ owner='罗丽青'; out='输出：≥3 家报价 · 合同'; }
+    else if(i===2){ owner='张福辉 主 / 唐明姚 审'; out='输出：签图 · 接线图'; }
+    else if(i===3){ owner='罗丽青'; out='输出：周报 · 制造照片'; }
+    else if(i===4){ owner='罗丽青 主 / 周奇 协'; out='输出：到货验收单'; }
+    else if(i===5){ owner='周奇 主 / 朱超 协'; out='输出：试压记录 · 温控曲线'; }
+    else if(i===6){ owner='唐明姚 主 / 周奇 协'; out='输出：走胶平衡报告'; }
+    else { owner='罗丽青 主 / 唐明姚 批'; out='输出：索赔 · 对账单'; }
+    return '<div class="fl"><div class="h"><span class="cd">'+String(i+1).padStart(2,'0')+'</span>'+
+      '<span class="t">'+s.split(' ')[1]+'</span></div>'+
+      '<div class="b">'+out+'</div><div class="o">'+owner+'</div></div>';
+  }).join('');
+
+  var html='<div class="hrow hd"><div class="hno">模号</div><div class="hhn">部件 / 跟模说明</div>'+
+           '<div class="hdots">八环节进度</div><div class="hcur">当前环节</div>'+
+           '<div class="hstc">状态</div><div class="hwho">跟进人</div></div>';
+  MOLDS.forEach(function(m){
+    var h=HR[m.no]; if(!h) return;
+    var dots=HR_STAGES.map(function(_,i){
+      var c = i<h.cur ? 'd' : (i===h.cur ? (h.st==='blk'?'b':(h.st==='run'?'c':'')) : '');
+      return '<u class="'+c+'" title="'+HR_STAGES[i]+'"></u>';
+    }).join('');
+    var stTxt = h.st==='run'?'进行中':h.st==='blk'?'阻塞':h.st==='done'?'已完成':'待启动';
+    html+='<div class="hrow"><div class="hno">'+m.no+'</div>'+
+      '<div class="hn hhn"><b>'+m.part+'</b> · '+m.cav+
+      '<span class="due">交期 '+md(h.due)+'</span><br>'+
+      '<span style="color:#9BA0A6">'+h.note+'</span></div>'+
+      '<div class="dots hdots">'+dots+'</div>'+
+      '<div class="hn hcur">'+HR_STAGES[h.cur]+'</div>'+
+      '<div class="hstc"><span class="hst '+h.st+'">'+stTxt+'</span></div>'+
+      '<div class="who hwho">'+P[h.main].n+' <em>主</em> · '+P[h.co].n+' <em>协</em></div></div>';
+  });
+  document.getElementById('hrtbl').innerHTML = html;
+}
+
+/* ============ 交互 ============ */
+document.addEventListener('click', function(e){
+  var nd = e.target.closest('.nd');
+  if(nd){
+    var k=nd.dataset.k, order=['todo','doing','done','blocked'];
+    var cur=ST[k]||'todo';
+    ST[k]=order[(order.indexOf(cur)+1)%4];
+    save(); renderAll();
+    var again=document.querySelector('.nd[data-k="'+k+'"]');
+    if(again){ var row=again.closest('.dtl'); if(row) row.classList.add('on'); }
+    return;
+  }
+  var row = e.target.closest('.row');
+  if(row && !row.classList.contains('hd') && !e.target.closest('[data-go]')){
+    var d=document.getElementById('d-'+row.dataset.no);
+    var on = d.classList.toggle('on');
+    row.classList.toggle('op', on);
+  }
+});
+document.getElementById('print').addEventListener('click', function(){ window.print(); });
+document.getElementById('reset').addEventListener('click', function(){
+  ST = seed(); save(); renderAll();
+});
+
+function renderAll(){ renderKpi(); renderPeople(); renderTable(); }
+renderAll(); renderHR();
+</script>
+</body>
+</html>

@@ -1,0 +1,593 @@
+/* 详情：档案头 → 阶段 → 供应三块 → 零件工序 → 流水 */
+
+.hd {
+  margin: 20rpx 0;
+  padding: 30rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+  border: 1rpx solid #EAECEF;
+  box-shadow: 0 2rpx 10rpx rgba(23, 26, 31, 0.04);
+}
+
+.hd-no {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #171A1F;
+  letter-spacing: 0.5rpx;
+}
+
+.hd-part {
+  font-size: 26rpx;
+  color: #5F6673;
+  margin-top: 8rpx;
+}
+
+.hd-pct {
+  text-align: right;
+  flex: none;
+  margin-left: 20rpx;
+}
+
+.hd-v {
+  font-size: 52rpx;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -1.5rpx;
+  color: #1B5FBE;
+}
+
+.hd-u {
+  font-size: 24rpx;
+  font-weight: 500;
+  margin-left: 2rpx;
+}
+
+.hd-l {
+  font-size: 19rpx;
+  color: #9AA0A8;
+  margin-top: 6rpx;
+}
+
+.hd-meta {
+  font-size: 21rpx;
+  color: #7A828C;
+  margin-top: 14rpx;
+  line-height: 1.6;
+}
+
+.dsp {
+  margin: 0 8rpx;
+  color: #C4C9D0;
+}
+
+.hd-note {
+  font-size: 21rpx;
+  color: #9AA0A8;
+  margin-top: 8rpx;
+  line-height: 1.5;
+  padding-top: 10rpx;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+/* ---------- 阶段条 ---------- */
+
+.strip {
+  display: flex;
+}
+
+.ss {
+  flex: 1;
+  text-align: center;
+  padding: 0 3rpx;
+}
+
+.ss-top {
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: #E3E6EA;
+  margin-bottom: 10rpx;
+}
+
+.ss-done {
+  background: #12966B;
+}
+
+.ss-doing {
+  background: #1B5FBE;
+}
+
+.ss-blk {
+  background: #D64545;
+}
+
+.ss-todo {
+  background: #E3E6EA;
+}
+
+.ss-n {
+  font-size: 19rpx;
+  color: #3A4048;
+  line-height: 1.25;
+}
+
+.ss-p {
+  font-size: 18rpx;
+  color: #9AA0A8;
+  margin-top: 2rpx;
+}
+
+/* ---------- 供应块 ---------- */
+
+.blk-ic {
+  width: 46rpx;
+  height: 46rpx;
+  line-height: 46rpx;
+  text-align: center;
+  border-radius: 12rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  margin-right: 12rpx;
+}
+
+.ic-base {
+  background: #E8F0FB;
+  color: #1B5FBE;
+}
+
+.ic-hr {
+  background: #FDF1E3;
+  color: #B5731A;
+}
+
+.sup-meta {
+  font-size: 21rpx;
+  color: #7A828C;
+  margin-bottom: 12rpx;
+}
+
+.nrow {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.nrow-n {
+  font-size: 24rpx;
+  color: #171A1F;
+  margin-left: 14rpx;
+  flex: none;
+  width: 170rpx;
+}
+
+.nrow-o {
+  font-size: 20rpx;
+  color: #9AA0A8;
+  flex: none;
+  width: 100rpx;
+}
+
+.nrow-p {
+  font-size: 20rpx;
+  color: #7A828C;
+  flex: 1;
+  text-align: right;
+  margin-right: 14rpx;
+}
+
+.nrow-s {
+  font-size: 19rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  flex: none;
+}
+
+/* ---------- 零件 ---------- */
+
+.sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 12rpx 4rpx 14rpx;
+}
+
+.pcard {
+  background: #ffffff;
+  border: 1rpx solid #EAECEF;
+  border-radius: 20rpx;
+  padding: 20rpx 22rpx 16rpx;
+  margin-bottom: 14rpx;
+  box-shadow: 0 2rpx 8rpx rgba(23, 26, 31, 0.03);
+}
+
+.pc-t {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #171A1F;
+  margin-right: 10rpx;
+}
+
+.pc-sup {
+  font-size: 19rpx;
+  color: #B5731A;
+  margin-left: 8rpx;
+}
+
+.pc-p {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: #3A4048;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 0;
+  border-top: 1rpx solid #F5F6F8;
+}
+
+.prow-n {
+  font-size: 23rpx;
+  color: #3A4048;
+  margin-left: 12rpx;
+  width: 132rpx;
+  flex: none;
+}
+
+.prow-m {
+  font-size: 18rpx;
+  padding: 2rpx 8rpx;
+  border-radius: 5rpx;
+  flex: none;
+}
+
+.m-own {
+  background: #E8F0FB;
+  color: #1B5FBE;
+}
+
+.m-out {
+  background: #FDF1E3;
+  color: #B5731A;
+}
+
+.prow-sup {
+  font-size: 18rpx;
+  color: #A8AEB6;
+  flex: 1;
+  margin-left: 10rpx;
+  min-width: 0;
+}
+
+.prow-p {
+  font-size: 19rpx;
+  color: #9AA0A8;
+  flex: none;
+  width: 78rpx;
+  text-align: right;
+  margin-right: 10rpx;
+}
+
+.prow-st {
+  font-size: 18rpx;
+  padding: 2rpx 8rpx;
+  border-radius: 5rpx;
+  flex: none;
+  min-width: 74rpx;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pc-ft {
+  display: flex;
+  align-items: center;
+  padding-top: 10rpx;
+  border-top: 1rpx solid #F5F6F8;
+}
+
+.pc-ft .tiny {
+  margin-right: 6rpx;
+}
+
+/* ---------- 流水 ---------- */
+
+.lg {
+  display: flex;
+  align-items: flex-start;
+  padding: 14rpx 0;
+  position: relative;
+  border-top: 1rpx solid #F5F6F8;
+}
+
+.lg:first-of-type {
+  border-top: none;
+}
+
+.lg-line {
+  position: absolute;
+  left: 7rpx;
+  top: 0;
+  bottom: 0;
+  width: 1rpx;
+  background: #EDEFF2;
+}
+
+.lg-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #C8CDD5;
+  margin-top: 10rpx;
+  margin-left: 0;
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.lg-t {
+  font-size: 24rpx;
+  color: #171A1F;
+  line-height: 1.35;
+}
+
+.lg-s {
+  font-size: 20rpx;
+  color: #9AA0A8;
+  margin-top: 3rpx;
+}
+
+.lg-r {
+  text-align: right;
+  flex: none;
+  margin-left: 12rpx;
+}
+
+.acts {
+  display: flex;
+  margin: 24rpx 0 10rpx;
+}
+
+/* ---------- 档案操作条 ---------- */
+
+/* 权限提示条：谁在看、能改什么、看得到多少 */
+.perm {
+  display: flex;
+  align-items: center;
+  margin-top: 14rpx;
+  font-size: 19rpx;
+  line-height: 1.5;
+}
+
+.perm-r {
+  flex: none;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  background: #E8F0FB;
+  color: #1B5FBE;
+}
+
+.perm-v {
+  flex: 1;
+  min-width: 0;
+  margin-left: 12rpx;
+  color: #7A828C;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.perm-s {
+  flex: none;
+  margin-left: 10rpx;
+  color: #B0B6BE;
+}
+
+.ops {
+  display: flex;
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #F3F4F6;
+}
+
+.op {
+  flex: 1;
+  text-align: center;
+  font-size: 23rpx;
+  color: #1B5FBE;
+  background: #F2F6FC;
+  border-radius: 10rpx;
+  padding: 12rpx 0;
+  margin-right: 10rpx;
+}
+
+.op:last-child {
+  margin-right: 0;
+}
+
+.op-h {
+  font-size: 17rpx;
+  color: #B5731A;
+  margin-left: 6rpx;
+}
+
+/* ---------- 设计确认 ---------- */
+
+.ic-design {
+  background: #F0ECFB;
+  color: #6E56CF;
+}
+
+.ic-kit {
+  background: #FBEDE7;
+  color: #C0562A;
+}
+
+.dc {
+  display: flex;
+  margin-bottom: 16rpx;
+}
+
+.dc-cell {
+  flex: 1;
+  background: #FAFBFC;
+  border: 1rpx solid #EEF0F3;
+  border-radius: 14rpx;
+  padding: 16rpx 18rpx;
+}
+
+.dc-cell:first-child {
+  margin-right: 12rpx;
+}
+
+.dc-k {
+  font-size: 20rpx;
+  color: #9AA0A8;
+}
+
+.dc-v {
+  font-size: 27rpx;
+  font-weight: 700;
+  margin-top: 4rpx;
+}
+
+.dc-t {
+  font-size: 19rpx;
+  color: #A8AEB6;
+  margin-top: 4rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 供应商分派 ---------- */
+
+.asg {
+  display: flex;
+  align-items: center;
+  padding: 13rpx 0;
+  border-top: 1rpx solid #F5F6F8;
+}
+
+.asg-n {
+  flex: none;
+  width: 190rpx;
+  font-size: 23rpx;
+  color: #3A4048;
+  display: flex;
+  align-items: center;
+}
+
+.asg-d {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 50%;
+  margin-right: 10rpx;
+  flex: none;
+}
+
+.asg-s {
+  flex: 1;
+  text-align: right;
+  font-size: 22rpx;
+  color: #5F6673;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.asg-s.is-out {
+  color: #B5731A;
+}
+
+.asg-ft {
+  margin-top: 12rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #F5F6F8;
+  font-size: 20rpx;
+  color: #9AA0A8;
+  text-align: right;
+}
+
+/* ---------- 齐套装配 ---------- */
+
+.kit {
+  display: flex;
+  align-items: center;
+  padding: 6rpx 0 16rpx;
+}
+
+.kit-c {
+  flex: 1;
+  text-align: center;
+}
+
+.kit-v {
+  font-size: 40rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #3A4048;
+}
+
+.kit-u {
+  font-size: 20rpx;
+  font-weight: 500;
+  color: #9AA0A8;
+}
+
+.kit-l {
+  font-size: 19rpx;
+  color: #9AA0A8;
+  margin-top: 4rpx;
+}
+
+.kit-sep {
+  width: 1rpx;
+  height: 52rpx;
+  background: #EDEFF2;
+  flex: none;
+}
+
+.kit-bar {
+  height: 10rpx;
+  border-radius: 6rpx;
+  background: #EEF0F3;
+  overflow: hidden;
+  margin-bottom: 6rpx;
+}
+
+.kit-fill {
+  height: 100%;
+  border-radius: 6rpx;
+  background: #12966B;
+  transition: width 0.3s ease;
+}
+
+.krow {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  border-top: 1rpx solid #F5F6F8;
+}
+
+.k-nm {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #171A1F;
+  margin-right: 8rpx;
+}
+
+.kit-tip {
+  margin-top: 12rpx;
+  padding-top: 12rpx;
+  border-top: 1rpx solid #F5F6F8;
+  font-size: 19rpx;
+  color: #A8AEB6;
+  line-height: 1.6;
+}
+
+/* 工序行：完工时间与流转标记 */
+.fl-ar {
+  font-size: 15rpx;
+  color: #12966B;
+  margin-left: 2rpx;
+}

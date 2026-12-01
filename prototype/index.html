@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模具进度协同 · 小程序原型 v1</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+--p:#1765AD;--pl:#EAF2FA;--p2:#0E4D80;
+--ok:#1D9E75;--okl:#E7F5F0;
+--wn:#BA7517;--wnl:#FBF2E1;
+--er:#D93F3F;--erl:#FCEBEA;
+--t1:#1A1A1A;--t2:#5C6066;--t3:#9BA0A6;
+--bg:#F4F5F7;--card:#fff;--line:#EDEEF0;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+background:#E9EBEE;color:var(--t1);font-size:13px;line-height:1.5;padding:24px;display:flex;
+gap:26px;justify-content:center;align-items:flex-start;min-height:100vh}
+.side{width:240px;flex:0 0 240px;position:sticky;top:24px}
+.side h1{font-size:15px;font-weight:600;margin-bottom:4px}
+.side .sub{font-size:12px;color:#7A7F85;margin-bottom:14px;line-height:1.6}
+.side nav{background:#fff;border-radius:12px;padding:6px;border:.5px solid #E2E4E8}
+.side nav a{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:8px;
+font-size:12.5px;color:#33383E;text-decoration:none;cursor:pointer}
+.side nav a:hover{background:#F3F5F8}
+.side nav a.on{background:var(--pl);color:var(--p);font-weight:600}
+.side nav a i{width:18px;height:18px;border-radius:5px;background:#EEF0F3;color:#7A7F85;
+font-size:10px;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:600}
+.side nav a.on i{background:var(--p);color:#fff}
+.side .tip{margin-top:14px;font-size:11.5px;color:#8A9099;line-height:1.7;
+background:#F7F8FA;border-radius:10px;padding:10px 12px;border:.5px solid #EAECEF}
+.side .tip b{color:#4A5057;font-weight:600}
+
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px}
+.phone{width:390px;height:844px;background:#fff;border:9px solid #14161A;border-radius:46px;
+position:relative;overflow:hidden;box-shadow:0 18px 46px rgba(20,24,30,.18)}
+.inner{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+
+.sbar{height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:space-between;
+padding:0 22px;font-size:11.5px;font-weight:600;color:#1A1A1A;background:var(--bg)}
+.sbar .sig{display:flex;gap:4px;align-items:center}
+.sbar .sig b{display:block;width:3px;border-radius:1px;background:#1A1A1A;height:6px}
+.sbar .sig b:nth-child(2){height:9px}.sbar .sig b:nth-child(3){height:12px}
+.sbar .bat{width:20px;height:10px;border:1px solid #1A1A1A;border-radius:3px;position:relative}
+.sbar .bat::after{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:13px;
+background:#1A1A1A;border-radius:1px}
+
+.nav{height:44px;flex:0 0 44px;display:flex;align-items:center;padding:0 12px;background:var(--bg);
+border-bottom:.5px solid rgba(0,0,0,.04);position:relative}
+.nav .back{width:26px;font-size:17px;color:#1A1A1A;cursor:pointer;line-height:1}
+.nav .tt{position:absolute;left:0;right:0;text-align:center;font-size:15px;font-weight:600;
+pointer-events:none}
+.nav .rt{margin-left:auto;font-size:12px;color:var(--p);cursor:pointer;z-index:2}
+
+.wrap{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+.body{flex:1;overflow-y:auto;padding:10px 12px 20px;scrollbar-width:none}
+.body::-webkit-scrollbar{display:none}
+
+.tab{height:56px;flex:0 0 56px;display:flex;background:#fff;border-top:.5px solid var(--line);
+padding-bottom:0}
+.tab .ti{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:2px;font-size:10px;color:#9BA0A6;cursor:pointer;position:relative}
+.tab .ti.on{color:var(--p)}
+.tab .ti svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6;
+stroke-linecap:round;stroke-linejoin:round}
+.tab .ti.scan svg{width:40px;height:40px;padding:9px;border-radius:50%;background:var(--p);
+stroke:#fff;margin-top:-18px;box-shadow:0 4px 12px rgba(23,101,173,.32)}
+.tab .ti.scan span{margin-top:2px}
+
+.card{background:var(--card);border-radius:12px;padding:12px 13px;margin-bottom:10px;
+border:.5px solid #EBEDF0}
+.card.hl{border:.5px solid #CFE0F2;background:linear-gradient(180deg,#F7FBFF,#fff)}
+.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.hd .t{font-size:13.5px;font-weight:600}
+.hd .t small{font-size:11px;color:var(--t3);font-weight:400;margin-left:5px}
+.hd .lk{font-size:11.5px;color:var(--p);cursor:pointer}
+.mut{color:var(--t2);font-size:12px}
+.tiny{color:var(--t3);font-size:11px}
+
+.tag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;
+font-size:10.5px;font-weight:500;line-height:1}
+.tg-p{background:var(--pl);color:var(--p)}
+.tg-g{background:var(--okl);color:var(--ok)}
+.tg-w{background:var(--wnl);color:var(--wn)}
+.tg-e{background:var(--erl);color:var(--er)}
+.tg-n{background:#F1F3F5;color:#7C838A}
+
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 10px}
+.kpi div{text-align:center}
+.kpi b{display:block;font-size:19px;font-weight:600;letter-spacing:-.3px}
+.kpi b.g{color:var(--ok)}.kpi b.r{color:var(--er)}.kpi b.p{color:var(--p)}
+.kpi span{font-size:10.5px;color:var(--t3)}
+
+.bar{height:5px;border-radius:3px;background:#EDEFF2;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--p)}
+.bar i.g{background:var(--ok)}.bar i.w{background:var(--wn)}.bar i.e{background:var(--er)}
+
+.line{display:flex;align-items:center;gap:8px;margin-top:9px}
+.line .nm{width:62px;font-size:11.5px;color:var(--t2);flex:0 0 62px}
+.line .b{flex:1;height:4px;border-radius:2px;background:#EDEFF2;overflow:hidden}
+.line .b i{display:block;height:100%;border-radius:2px;background:var(--p)}
+.line .b i.g{background:var(--ok)}
+.line .b i.w{background:var(--wn)}
+.line .b i.e{background:var(--er)}
+.line .v{width:38px;text-align:right;font-size:11px;color:var(--t2);font-variant-numeric:tabular-nums}
+
+.todo{display:flex;gap:9px;padding:9px 0;border-bottom:.5px solid #F2F3F5;align-items:flex-start}
+.todo:last-child{border-bottom:0;padding-bottom:0}
+.todo .dot{width:6px;height:6px;border-radius:50%;background:var(--p);margin-top:6px;flex:0 0 6px}
+.todo .dot.e{background:var(--er)}.todo .dot.w{background:var(--wn)}.todo .dot.g{background:var(--ok)}
+.todo .cx{flex:1;min-width:0}
+.todo .l1{font-size:12.5px;font-weight:500;display:flex;gap:6px;align-items:center}
+.todo .l2{font-size:11px;color:var(--t3);margin-top:2px}
+
+.mcard{background:#fff;border-radius:12px;padding:11px 12px;margin-bottom:9px;
+border:.5px solid #EBEDF0;cursor:pointer}
+.mcard:active{background:#FAFBFC}
+.mcard .r1{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.mcard .no{font-size:14px;font-weight:600;letter-spacing:.2px}
+.mcard .r2{font-size:11.5px;color:var(--t2);margin-bottom:9px}
+.mcard .r3{display:flex;align-items:center;gap:9px}
+.stg{display:flex;gap:3px;flex:1}
+.stg b{flex:1;height:16px;border-radius:3px;background:#EDEFF2;position:relative;font-style:normal;
+font-size:9px;color:#A8AEB5;display:flex;align-items:center;justify-content:center}
+.stg b.d{background:var(--p);color:#fff}
+.stg b.h{background:#A9C9E8;color:#fff}
+.stg b.e{background:#F3D2D1;color:#C04B4B}
+.mcard .pc{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.mcard .dd{font-size:11px;color:var(--t3);margin-top:6px;display:flex;justify-content:space-between}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;height:26px;padding:0 11px;border-radius:13px;background:#fff;
+border:.5px solid #E4E7EB;font-size:11.5px;color:var(--t2);display:flex;align-items:center;cursor:pointer}
+.chip.on{background:var(--p);border-color:var(--p);color:#fff;font-weight:500}
+
+.search{display:flex;align-items:center;gap:7px;background:#fff;border-radius:9px;padding:8px 11px;
+border:.5px solid #E7EAEE;margin-bottom:10px;color:var(--t3);font-size:12px}
+.search svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+.sect{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}
+.sect .st{font-size:12.5px;font-weight:600}
+.sect .sr{font-size:11px;color:var(--t3)}
+
+.bst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.bst div{background:#fff;border-radius:9px;padding:8px 4px;text-align:center;border:.5px solid #EBEDF0}
+.bst b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.bst span{font-size:10px;color:var(--t3)}
+
+.bcard{background:#fff;border-radius:12px;padding:11px 12px;margin-bottom:9px;border:.5px solid #EBEDF0;cursor:pointer}
+.bcard .b1{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.bcard .bno{font-size:13px;font-weight:600}
+.bcard .b2{font-size:11.5px;color:var(--t2);margin-bottom:4px}
+.bcard .b3{display:flex;align-items:center;gap:8px;margin:9px 0 7px}
+.sq{display:flex;gap:3px;flex:1}
+.sq b{flex:1;height:5px;border-radius:2px;background:#E9ECEF}
+.sq b.d{background:var(--ok)}
+.sq b.c{background:var(--p)}
+.bcard .b4{display:flex;justify-content:space-between;font-size:11px;color:var(--t3)}
+
+.field{display:flex;align-items:center;justify-content:space-between;padding:11px 0;
+border-bottom:.5px solid #F2F3F5;gap:12px}
+.field:last-child{border-bottom:0}
+.field .fl{font-size:12.5px;color:var(--t2);flex:0 0 auto}
+.field .fv{font-size:12.5px;color:var(--t1);text-align:right;font-weight:500}
+.field .fv.mut{color:var(--t3);font-weight:400}
+
+.inp{width:100%;border:.5px solid #E4E7EB;border-radius:9px;padding:10px 11px;font-size:12.5px;
+font-family:inherit;color:var(--t2);background:#fff}
+.inp.area{height:76px;resize:none;line-height:1.6}
+
+.seg{display:flex;background:#F1F3F5;border-radius:9px;padding:3px;gap:3px}
+.seg b{flex:1;text-align:center;padding:7px 0;border-radius:7px;font-size:12px;font-weight:500;
+color:var(--t2);cursor:pointer}
+.seg b.on{background:#fff;color:var(--p);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+
+.btn{width:100%;height:44px;border-radius:10px;background:var(--p);color:#fff;font-size:14px;
+font-weight:600;display:flex;align-items:center;justify-content:center;border:0;
+font-family:inherit;cursor:pointer}
+.btn:active{opacity:.86}
+.btn.gh{background:#fff;color:var(--p);border:.5px solid #CFE0F2}
+
+.notice{display:block;background:var(--wnl);border-radius:9px;padding:9px 11px;
+font-size:11.5px;color:#8A5A12;line-height:1.6;margin-bottom:10px}
+.notice b{font-weight:600}
+.notice.i{background:var(--pl);color:var(--p2)}
+.notice.e{background:var(--erl);color:#A93636}
+
+.mem{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:.5px solid #F2F3F5}
+.mem:last-child{border-bottom:0}
+.av{width:34px;height:34px;border-radius:50%;background:var(--pl);color:var(--p);flex:0 0 34px;
+display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+.mem .mi{flex:1;min-width:0}
+.mem .mn{font-size:12.5px;font-weight:500;display:flex;gap:6px;align-items:center}
+.mem .md{font-size:11px;color:var(--t3);margin-top:1px}
+
+.tl{position:relative;padding-left:20px}
+.tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:#E6E9EC}
+.tli{position:relative;padding:0 0 14px}
+.tli:last-child{padding-bottom:0}
+.tli::before{content:"";position:absolute;left:-18px;top:4px;width:9px;height:9px;border-radius:50%;
+background:#fff;border:2px solid #D5D9DE}
+.tli.d::before{background:var(--ok);border-color:var(--ok)}
+.tli.c::before{background:var(--p);border-color:var(--p);box-shadow:0 0 0 3px rgba(23,101,173,.14)}
+.tli.e::before{background:var(--er);border-color:var(--er)}
+.tli .tt1{font-size:12.5px;font-weight:500;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tli .tt2{font-size:11px;color:var(--t3);margin-top:2px}
+
+.row2{display:flex;gap:8px}
+.row2>*{flex:1}
+
+.ring{position:relative;width:92px;height:92px;flex:0 0 92px}
+.ring svg{transform:rotate(-90deg)}
+.ring .ct{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+justify-content:center}
+.ring .ct b{font-size:20px;font-weight:600;letter-spacing:-.5px}
+.ring .ct span{font-size:10px;color:var(--t3)}
+
+.mask{position:absolute;inset:0;background:rgba(16,20,26,.42);opacity:0;pointer-events:none;
+transition:opacity .18s;z-index:40}
+.mask.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;
+padding:16px 16px 20px;transform:translateY(102%);transition:transform .24s ease;z-index:41;
+max-height:76%;overflow-y:auto}
+.sheet.on{transform:translateY(0)}
+.sheet h3{font-size:14.5px;font-weight:600;margin-bottom:4px}
+.sheet .sd{font-size:11.5px;color:var(--t3);margin-bottom:12px;line-height:1.6}
+.sheet .acts{display:flex;gap:9px;margin-top:14px}
+.sheet .acts .btn{height:42px;font-size:13.5px}
+
+.toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,8px);background:rgba(28,32,38,.9);
+color:#fff;font-size:12px;padding:9px 15px;border-radius:9px;opacity:0;pointer-events:none;
+transition:all .2s;z-index:60;max-width:82%;text-align:center;line-height:1.5}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.code{font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:600;letter-spacing:4px;
+color:var(--p);text-align:center;background:var(--pl);border-radius:10px;padding:12px}
+
+@media (max-width:1040px){
+  body{flex-direction:column;align-items:center;padding:14px;gap:12px}
+  .side{width:100%;flex:none;position:static;max-width:100%}
+  .side h1{font-size:14px;margin-bottom:8px}
+  .side .sub,.side .tip{display:none}
+  .side nav{display:flex;overflow-x:auto;gap:4px;padding:5px;scrollbar-width:none}
+  .side nav::-webkit-scrollbar{display:none}
+  .side nav a{flex:0 0 auto;white-space:nowrap;padding:6px 10px}
+  .side nav a i{display:none}
+}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <h1>模具进度协同 · 原型 v1</h1>
+  <p class="sub">微信小程序｜点击左侧切换页面，页面内元素可点击跳转</p>
+  <nav id="nav">
+    <a data-go="home" class="on"><i>1</i>工作台</a>
+    <a data-go="molds"><i>2</i>模具列表</a>
+    <a data-go="mold"><i>3</i>模具详情</a>
+    <a data-go="parts"><i>4</i>加工进度</a>
+    <a data-go="bases"><i>5</i>模胚列表</a>
+    <a data-go="base"><i>6</i>模胚回厂验收</a>
+    <a data-go="revision"><i>7</i>修模次数录入</a>
+    <a data-go="team"><i>8</i>协作成员</a>
+    <a data-go="msg"><i>9</i>消息</a>
+    <a data-go="me"><i>10</i>我的工作</a>
+  </nav>
+  <div class="tip">
+    <b>本次新增/调整</b><br>
+    · 模胚单列成"外发单"，独立列表与回厂验收<br>
+    · 改模统一用修模次数 R0/R1/R2 记录<br>
+    · 协作授权：邀请码 + 成员权限<br>
+    · 工作台与"我的"展示本职工作进度
+  </div>
+</aside>
+
+<main class="stage">
+<div class="phone">
+  <div class="inner">
+    <div class="sbar"><span>16:45</span><div class="sig"><b></b><b></b><b></b><div class="bat"></div></div></div>
+
+    <div class="nav">
+      <div class="back" id="navBack" style="visibility:hidden">‹</div>
+      <div class="tt" id="navTitle">工作台</div>
+      <div class="rt" id="navRight"></div>
+    </div>
+
+    <div class="wrap" id="wrap">
+
+      <!-- ==================== 1 工作台 ==================== -->
+      <section class="screen on" data-id="home" data-title="工作台" data-tab="0" data-right="">
+        <div class="body">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;margin:6px 2px 12px">
+            <div>
+              <div style="font-size:17px;font-weight:600">李工，下午好</div>
+              <div class="tiny" style="margin-top:3px">模具部 · 设计组 · 11月30日 周一</div>
+            </div>
+            <div class="tag tg-p">设计员</div>
+          </div>
+
+          <div class="card hl">
+            <div class="hd">
+              <div class="t">我的本职工作 <small>本月</small></div>
+              <div class="lk" data-go="me">明细 ›</div>
+            </div>
+            <div class="kpi">
+              <div><b>18</b><span>应完成</span></div>
+              <div><b class="g">15</b><span>已完成</span></div>
+              <div><b class="r">2</b><span>逾期</span></div>
+              <div><b class="p">88%</b><span>准时率</span></div>
+            </div>
+            <div class="bar"><i style="width:83%"></i></div>
+            <div class="line"><span class="nm">设计任务</span><span class="b"><i style="width:75%"></i></span><span class="v">6/8</span></div>
+            <div class="line"><span class="nm">审图</span><span class="b"><i class="g" style="width:100%"></i></span><span class="v">2/2</span></div>
+            <div class="line"><span class="nm">加工程序</span><span class="b"><i class="w" style="width:67%"></i></span><span class="v">4/6</span></div>
+          </div>
+
+          <div class="sect"><span class="st">今日待办 <span class="tiny">5 项</span></span><span class="sr">全部 ›</span></div>
+          <div class="card" style="padding:2px 13px">
+            <div class="todo"><span class="dot e"></span><div class="cx">
+              <div class="l1">M2511-038 型腔 CNC精加工 <span class="tag tg-e">逾期1天</span></div>
+              <div class="l2">计划 11-29 · 剩余 2 件 · 机台 CNC-03</div></div></div>
+            <div class="todo"><span class="dot"></span><div class="cx">
+              <div class="l1">M2511-041 行位 出图</div>
+              <div class="l2">计划今天 18:00 · 图纸 V2</div></div></div>
+            <div class="todo"><span class="dot w"></span><div class="cx">
+              <div class="l1">M2510-097 模胚 回厂验收 <span class="tag tg-w">待处理</span></div>
+              <div class="l2">东莞精模 · 昨天 16:20 到厂</div></div></div>
+            <div class="todo"><span class="dot g"></span><div class="cx">
+              <div class="l1">M2511-052 审图</div>
+              <div class="l2">计划 12-01 · 已提交待审</div></div></div>
+          </div>
+
+          <div class="sect"><span class="st">我负责的模具</span><span class="sr" data-go="molds">全部 6 套 ›</span></div>
+          <div class="mcard" data-go="mold">
+            <div class="r1"><span class="no">M2511-038</span><span class="tag tg-n">R2</span><span class="tag tg-p">加工中</span></div>
+            <div class="r2">洗衣机面板 · 1*2 · 客户：美的</div>
+            <div class="r3"><div class="stg"><b class="d">设计</b><b class="d">采购</b><b class="d">模胚</b><b class="h">加工</b><b>试模</b></div><span class="pc">62%</span></div>
+            <div class="dd"><span>计划T0 12-18</span><span style="color:var(--wn)">剩 18 天</span></div>
+          </div>
+          <div class="mcard" data-go="mold">
+            <div class="r1"><span class="no">M2510-097</span><span class="tag tg-n">R1</span><span class="tag tg-e">已逾期</span></div>
+            <div class="r2">汽车灯罩 · 1*1 · 客户：星宇车灯</div>
+            <div class="r3"><div class="stg"><b class="d">设计</b><b class="d">采购</b><b class="e">模胚</b><b>加工</b><b>试模</b></div><span class="pc">41%</span></div>
+            <div class="dd"><span>计划T0 12-05</span><span style="color:var(--er)">超期 3 天</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2 模具列表 ==================== -->
+      <section class="screen" data-id="molds" data-title="模具" data-tab="1" data-right="新建">
+        <div class="body">
+          <div class="search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            搜索模号 / 客户 / 产品
+          </div>
+          <div class="chips">
+            <div class="chip on">全部 24</div><div class="chip">加工中 9</div>
+            <div class="chip">试模中 3</div><div class="chip">逾期 2</div><div class="chip">已交付 10</div>
+          </div>
+          <div class="mcard" data-go="mold">
+            <div class="r1"><span class="no">M2511-038</span><span class="tag tg-n">R2</span><span class="tag tg-p">加工中</span></div>
+            <div class="r2">洗衣机面板 · 1*2 · 美的 · 跟模 王强</div>
+            <div class="r3"><div class="stg"><b class="d">设计</b><b class="d">采购</b><b class="d">模胚</b><b class="h">加工</b><b>试模</b></div><span class="pc">62%</span></div>
+            <div class="dd"><span>计划T0 12-18</span><span style="color:var(--wn)">剩 18 天</span></div>
+          </div>
+          <div class="mcard" data-go="mold">
+            <div class="r1"><span class="no">M2511-041</span><span class="tag tg-n">R0</span><span class="tag tg-p">设计中</span></div>
+            <div class="r2">空调导风板 · 1*4 · 格力 · 跟模 陈明</div>
+            <div class="r3"><div class="stg"><b class="h">设计</b><b>采购</b><b>模胚</b><b>加工</b><b>试模</b></div><span class="pc">18%</span></div>
+            <div class="dd"><span>计划T0 01-08</span><span>剩 39 天</span></div>
+          </div>
+          <div class="mcard" data-go="mold">
+            <div class="r1"><span class="no">M2510-097</span><span class="tag tg-n">R1</span><span class="tag tg-e">已逾期</span></div>
+            <div class="r2">汽车灯罩 · 1*1 · 星宇车灯 · 跟模 王强</div>
+            <div class="r3"><div class="stg"><b class="d">设计</b><b class="d">采购</b><b class="e">模胚</b><b>加工</b><b>试模</b></div><span class="pc">41%</span></div>
+            <div class="dd"><span>计划T0 12-05</span><span style="color:var(--er)">超期 3 天</span></div>
+          </div>
+          <div class="mcard" data-go="mold">
+            <div class="r1"><span class="no">M2511-052</span><span class="tag tg-n">R0</span><span class="tag tg-w">待审图</span></div>
+            <div class="r2">路由器外壳 · 2*2 · 中兴 · 跟模 李婷</div>
+            <div class="r3"><div class="stg"><b class="d">设计</b><b>采购</b><b>模胚</b><b>加工</b><b>试模</b></div><span class="pc">12%</span></div>
+            <div class="dd"><span>计划T0 01-15</span><span>剩 46 天</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3 模具详情 ==================== -->
+      <section class="screen" data-id="mold" data-title="M2511-038" data-tab="-" data-back="molds" data-right="更多">
+        <div class="body">
+          <div class="card" style="margin-top:2px">
+            <div style="display:flex;align-items:center;gap:7px;margin-bottom:5px">
+              <span style="font-size:19px;font-weight:600;letter-spacing:.3px">M2511-038</span>
+              <span class="tag tg-n">R2 修模</span><span class="tag tg-p">加工中</span>
+            </div>
+            <div class="mut" style="margin-bottom:12px">洗衣机面板 · 1*2 · 客户 美的 · 模架 3540×2500</div>
+            <div style="display:flex;gap:14px;align-items:center">
+              <div style="flex:1">
+                <div class="line" style="margin-top:0"><span class="nm">设计</span><span class="b"><i class="g" style="width:100%"></i></span><span class="v">100%</span></div>
+                <div class="line"><span class="nm">采购</span><span class="b"><i class="g" style="width:90%"></i></span><span class="v">90%</span></div>
+                <div class="line"><span class="nm">模胚</span><span class="b"><i style="width:67%"></i></span><span class="v">67%</span></div>
+                <div class="line"><span class="nm">加工</span><span class="b"><i style="width:38%"></i></span><span class="v">38%</span></div>
+              </div>
+              <div class="ring">
+                <svg width="92" height="92"><circle cx="46" cy="46" r="38" stroke="#EDEFF2" stroke-width="7" fill="none"/>
+                <circle cx="46" cy="46" r="38" stroke="#1765AD" stroke-width="7" fill="none"
+                stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="91"/></svg>
+                <div class="ct"><b>62%</b><span>总进度</span></div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:11px;
+            border-top:.5px solid #F1F3F5;font-size:11.5px;color:var(--t2)">
+              <span>计划T0 <b style="color:var(--t1)">12-18</b></span>
+              <span>跟模 <b style="color:var(--t1)">王强</b></span>
+              <span>修模 <b style="color:var(--t1)">2 次</b></span>
+            </div>
+          </div>
+
+          <div class="chips" style="padding-top:2px">
+            <div class="chip on">总览</div><div class="chip">设计</div><div class="chip">采购</div>
+            <div class="chip" data-go="bases">模胚</div><div class="chip" data-go="parts">加工</div><div class="chip">日志</div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">关键件状态</div><div class="lk" data-go="parts">全部零件 ›</div></div>
+            <div class="todo" style="padding-top:0"><span class="dot"></span><div class="cx">
+              <div class="l1">型腔 A <span class="tag tg-p">火花机</span></div>
+              <div class="l2">CNC精 → 线割 → 火花机（进行中）· 权重 3</div></div></div>
+            <div class="todo"><span class="dot"></span><div class="cx">
+              <div class="l1">型芯 B <span class="tag tg-p">CNC精加工</span></div>
+              <div class="l2">CNC粗 → CNC精（进行中）· 剩余 2 件</div></div></div>
+            <div class="todo"><span class="dot w"></span><div class="cx">
+              <div class="l1">行位 C1 <span class="tag tg-w">外发热处理</span></div>
+              <div class="l2">东莞热处理厂 · 预计 12-02 回厂</div></div></div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">最近动态</div><div class="lk">全部日志 ›</div></div>
+            <div class="tl">
+              <div class="tli d"><div class="tt1">型腔 A · 火花机 <span class="tag tg-g">完工</span></div>
+                <div class="tt2">张伟 · 今天 14:20 · 3 小时前</div></div>
+              <div class="tli e"><div class="tt1">型腔 A · 线割 <span class="tag tg-e">阻塞</span></div>
+                <div class="tt2">原因：电极未到位 · 责任方 设计组 · 李工 10:05</div></div>
+              <div class="tli d"><div class="tt1">模胚 MB-2511-038 · 精加工 <span class="tag tg-g">完工</span></div>
+                <div class="tt2">东莞精模（外发）· 昨天 17:40</div></div>
+              <div class="tli"><div class="tt1">采购 · S136 钢料 320×280 <span class="tag tg-n">到货</span></div>
+                <div class="tt2">实际到货 11-28 · 录入人 刘敏</div></div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:9px;margin-top:4px">
+            <button class="btn gh" style="height:42px;font-size:13px" data-go="team">协作成员</button>
+            <button class="btn" style="height:42px;font-size:13px" data-go="revision">登记修模</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4 加工进度 ==================== -->
+      <section class="screen" data-id="parts" data-title="加工进度" data-tab="-" data-back="mold">
+        <div class="body">
+          <div class="seg" style="margin:2px 0 10px">
+            <b data-go="bases">模胚（外发）</b><b class="on">模具零件</b>
+          </div>
+          <div class="chips">
+            <div class="chip on">全部 18</div><div class="chip">型腔 2</div><div class="chip">型芯 2</div>
+            <div class="chip">行位 4</div><div class="chip">镶件 8</div>
+          </div>
+
+          <div class="card" style="padding:11px 12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div><span style="font-weight:600;font-size:13px">型腔 A</span>
+                <span class="tag tg-n" style="margin-left:5px">关键件</span>
+                <span class="tag tg-p" style="margin-left:3px">加工中</span></div>
+              <div class="tiny">38%</div>
+            </div>
+            <div class="bar" style="margin:0 0 10px"><i style="width:38%"></i></div>
+            <div class="tl">
+              <div class="tli d"><div class="tt1">CNC粗加工 <span class="tag tg-n">本部门</span></div>
+                <div class="tt2">11-24 完工 · 张伟 · 6.5h</div></div>
+              <div class="tli d"><div class="tt1">CNC精加工 <span class="tag tg-n">本部门</span></div>
+                <div class="tt2">11-26 完工 · 张伟 · 12h</div></div>
+              <div class="tli e"><div class="tt1">线切割 <span class="tag tg-n">本部门</span> <span class="tag tg-e">阻塞</span></div>
+                <div class="tt2">原因：电极未到位 · 责任方 设计组 · 已阻塞 1 天</div></div>
+              <div class="tli c"><div class="tt1">火花机 <span class="tag tg-n">本部门</span></div>
+                <div class="tt2">计划 12-01 · 承接 火花机组</div></div>
+              <div class="tli"><div class="tt1">省模抛光 <span class="tag tg-w">外发</span></div>
+                <div class="tt2">计划 12-04 · 恒光省模</div></div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:11px 12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div><span style="font-weight:600;font-size:13px">型芯 B</span>
+                <span class="tag tg-p" style="margin-left:5px">加工中</span></div>
+              <div class="tiny">55%</div>
+            </div>
+            <div class="bar" style="margin:0 0 6px"><i style="width:55%"></i></div>
+            <div class="tiny">当前：CNC精加工 · 剩余 2 件 · 计划 12-02</div>
+          </div>
+
+          <div class="card" style="padding:11px 12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div><span style="font-weight:600;font-size:13px">行位 C1</span>
+                <span class="tag tg-w" style="margin-left:5px">外发中</span></div>
+              <div class="tiny">70%</div>
+            </div>
+            <div class="bar" style="margin:0 0 6px"><i class="w" style="width:70%"></i></div>
+            <div class="tiny">当前：热处理（东莞热处理厂）· 预计 12-02 回厂</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5 模胚列表 ==================== -->
+      <section class="screen" data-id="bases" data-title="模胚管理" data-tab="-" data-back="mold" data-right="新建单">
+        <div class="body">
+          <div class="bst">
+            <div><b>12</b><span>在制模胚</span></div>
+            <div><b style="color:var(--p)">5</b><span>在途</span></div>
+            <div><b style="color:var(--wn)">3</b><span>待验收</span></div>
+            <div><b style="color:var(--er)">2</b><span>超期</span></div>
+          </div>
+          <div class="chips">
+            <div class="chip on">全部</div><div class="chip">在途 5</div>
+            <div class="chip">待验收 3</div><div class="chip">超期 2</div><div class="chip">已入库</div>
+          </div>
+
+          <div class="bcard" data-go="base">
+            <div class="b1"><span class="bno">MB-2511-038</span><span class="tag tg-p">在途</span></div>
+            <div class="b2">M2511-038 · 3540×2500×650 CI · 东莞精模</div>
+            <div class="b3"><div class="sq"><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="c"></b><b></b></div><span class="tiny">4/6</span></div>
+            <div class="b4"><span>下单 11-02 · 预计 12-05</span><span>¥18,600</span></div>
+          </div>
+
+          <div class="bcard" data-go="base">
+            <div class="b1"><span class="bno">MB-2511-041</span><span class="tag tg-w">待验收</span></div>
+            <div class="b2">M2511-041 · 3040×2040×580 · 精诚模胚</div>
+            <div class="b3"><div class="sq"><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="c"></b></div><span class="tiny">5/6</span></div>
+            <div class="b4"><span>昨天 16:20 到厂 · 待验收</span><span>¥12,400</span></div>
+          </div>
+
+          <div class="bcard" data-go="base">
+            <div class="b1"><span class="bno">MB-2510-097</span><span class="tag tg-e">超期 3 天</span></div>
+            <div class="b2">M2510-097 · 2540×2040×520 · 东莞精模</div>
+            <div class="b3"><div class="sq"><b class="d"></b><b class="d"></b><b class="d"></b><b class="c"></b><b></b><b></b></div><span class="tiny">3/6</span></div>
+            <div class="b4"><span>预计 11-27 回厂 · 已超期</span><span style="color:var(--er)">跟催中</span></div>
+          </div>
+
+          <div class="bcard" data-go="base">
+            <div class="b1"><span class="bno">MB-2511-052</span><span class="tag tg-g">验收合格</span></div>
+            <div class="b2">M2511-052 · 3040×2540×600 · 精诚模胚</div>
+            <div class="b3"><div class="sq"><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b><b class="d"></b></div><span class="tiny">6/6</span></div>
+            <div class="b4"><span>11-26 回厂 · 验收合格</span><span class="tag tg-g">已入库</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6 模胚回厂验收 ==================== -->
+      <section class="screen" data-id="base" data-title="MB-2511-041" data-tab="-" data-back="bases" data-right="编辑">
+        <div class="body">
+          <div class="card" style="margin-top:2px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <span style="font-size:16px;font-weight:600">MB-2511-041</span>
+              <span class="tag tg-w">待验收</span>
+            </div>
+            <div class="mut">关联模具 M2511-041 · 空调导风板</div>
+            <div style="margin-top:10px;padding-top:10px;border-top:.5px solid #F1F3F5">
+              <div class="field"><span class="fl">供应商</span><span class="fv">精诚模胚</span></div>
+              <div class="field"><span class="fl">规格</span><span class="fv">3040×2040×580 · S50C</span></div>
+              <div class="field"><span class="fl">下单 / 到厂</span><span class="fv">11-02 / 昨天 16:20</span></div>
+              <div class="field"><span class="fl">金额</span><span class="fv">¥12,400</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">外发加工工序 <small>6 道</small></div><div class="lk">全流程 ›</div></div>
+            <div class="tl">
+              <div class="tli d"><div class="tt1">开料</div><div class="tt2">11-03 · 供应商回传</div></div>
+              <div class="tli d"><div class="tt1">粗加工</div><div class="tt2">11-08 · 供应商回传</div></div>
+              <div class="tli d"><div class="tt1">精加工</div><div class="tt2">11-18 · 供应商回传</div></div>
+              <div class="tli d"><div class="tt1">钻孔攻牙</div><div class="tt2">11-22 · 供应商回传</div></div>
+              <div class="tli d"><div class="tt1">热处理</div><div class="tt2">11-25 · 外协回传</div></div>
+              <div class="tli c"><div class="tt1">回厂验收 <span class="tag tg-w">进行中</span></div><div class="tt2">待录入验收结论</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">回厂验收</div></div>
+            <div style="display:flex;gap:7px;margin-bottom:12px">
+              <div class="chip on" style="flex:1;justify-content:center">外观合格</div>
+              <div class="chip on" style="flex:1;justify-content:center">尺寸合格</div>
+              <div class="chip" style="flex:1;justify-content:center">硬度合格</div>
+            </div>
+            <div class="tiny" style="margin-bottom:7px">验收结论</div>
+            <div class="seg" style="margin-bottom:12px">
+              <b class="on">合格入库</b><b>返修</b><b>退货</b>
+            </div>
+            <div class="tiny" style="margin-bottom:7px">验收说明</div>
+            <div class="inp area" style="margin-bottom:10px;color:var(--t3)">尺寸、水路、配合面检查情况，异常需说明部位与偏差值</div>
+            <div class="tiny" style="margin-bottom:7px">验收照片</div>
+            <div style="display:flex;gap:8px;margin-bottom:4px">
+              <div style="width:58px;height:58px;border-radius:9px;background:#F1F3F5;display:flex;
+              align-items:center;justify-content:center;color:#B4BAC1;font-size:20px">+</div>
+              <div style="width:58px;height:58px;border-radius:9px;background:#E8EEF4"></div>
+              <div style="width:58px;height:58px;border-radius:9px;background:#E8EEF4"></div>
+            </div>
+          </div>
+
+          <button class="btn" onclick="toast('验收已提交：合格入库，已通知跟模人')">提交验收结论</button>
+        </div>
+      </section>
+
+      <!-- ==================== 7 修模次数录入 ==================== -->
+      <section class="screen" data-id="revision" data-title="登记修模" data-tab="-" data-back="mold">
+        <div class="body">
+          <div class="card hl" style="text-align:center;padding:16px 13px">
+            <div class="tiny">M2511-038 · 洗衣机面板</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0 8px">
+              <div>
+                <div style="font-size:12px;color:var(--t3)">当前</div>
+                <div style="font-size:22px;font-weight:600;color:var(--t2)">R2</div>
+              </div>
+              <div style="color:#C3C9CF;font-size:18px">→</div>
+              <div>
+                <div style="font-size:12px;color:var(--t3)">本次登记</div>
+                <div style="font-size:22px;font-weight:600;color:var(--p)">R3</div>
+              </div>
+            </div>
+            <div class="tiny">修模次数由系统自动 +1，不新开模号</div>
+          </div>
+
+          <div class="notice">
+            <b>影响提示</b>：本次登记将新增 4 条工序任务，并重新计算模具进度；若勾选"影响 T0"，将触发交期预警通知项目经理。
+          </div>
+
+          <div class="card">
+            <div class="tiny" style="margin-bottom:8px">修模原因</div>
+            <div class="chips" style="padding-bottom:12px">
+              <div class="chip on">客户设变</div><div class="chip">试模整改</div>
+              <div class="chip">量产维修</div><div class="chip">设计失误</div><div class="chip">其他</div>
+            </div>
+
+            <div class="tiny" style="margin-bottom:7px">修模内容</div>
+            <div class="inp area" style="margin-bottom:12px;color:var(--t1)">
+型腔 A 进胶口加大 0.3mm；行位 C1 加装耐磨块；新增 2 个镶件 E07/E08
+            </div>
+
+            <div class="field"><span class="fl">承接设计</span><span class="fv">李工（本人）</span></div>
+            <div class="field"><span class="fl">计划完成</span><span class="fv">12-06</span></div>
+            <div class="field"><span class="fl">预估工时</span><span class="fv">16 小时</span></div>
+            <div class="field"><span class="fl">是否影响 T0</span><span class="fv" style="color:var(--wn)">是，已开启</span></div>
+            <div class="field"><span class="fl">自动生成工序</span><span class="fv" style="color:var(--p)">4 条 · 按模板 ›</span></div>
+          </div>
+
+          <button class="btn" onclick="openSheet('rev')">确认登记 R3</button>
+          <div class="tiny" style="text-align:center;margin-top:9px">
+            登记后不可删除，如需更正请追加更正记录
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 8 协作成员 ==================== -->
+      <section class="screen" data-id="team" data-title="协作成员" data-tab="-" data-back="mold" data-right="日志">
+        <div class="body">
+          <div class="notice i">
+            已向 <b>4 位同事</b> 开放本模具。被邀请的同事可在自己的小程序里查看并更新各自承接的工序，所有操作记入变更流水。
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">成员 <small>4 人</small></div><div class="lk">权限说明 ›</div></div>
+            <div class="mem">
+              <div class="av">李</div>
+              <div class="mi"><div class="mn">李工 <span class="tag tg-p">我</span></div>
+                <div class="md">设计组 · 设计员 · 创建人</div></div>
+              <span class="tag tg-p">可管理</span>
+            </div>
+            <div class="mem">
+              <div class="av">王</div>
+              <div class="mi"><div class="mn">王强</div>
+                <div class="md">跟模 · 跟模工程师</div></div>
+              <span class="tag tg-p">可管理</span>
+            </div>
+            <div class="mem">
+              <div class="av">张</div>
+              <div class="mi"><div class="mn">张伟</div>
+                <div class="md">CNC组 · 班组长 · 11-20 加入</div></div>
+              <span class="tag tg-g">可更新</span>
+            </div>
+            <div class="mem">
+              <div class="av">刘</div>
+              <div class="mi"><div class="mn">刘敏</div>
+                <div class="md">采购组 · 采购员 · 11-20 加入</div></div>
+              <span class="tag tg-g">可更新</span>
+            </div>
+            <div class="mem">
+              <div class="av">陈</div>
+              <div class="mi"><div class="mn">陈明</div>
+                <div class="md">装配组 · 组员 · 11-28 加入 · 12-28 到期</div></div>
+              <span class="tag tg-n">仅查看</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">开放范围</div><div class="lk">调整 ›</div></div>
+            <div class="field"><span class="fl">设计工序</span><span class="fv">仅设计组</span></div>
+            <div class="field"><span class="fl">加工工序</span><span class="fv">本部门 + 协作成员</span></div>
+            <div class="field"><span class="fl">采购项</span><span class="fv">采购组</span></div>
+            <div class="field"><span class="fl">计划日期</span><span class="fv">主管可改，其他人需申请</span></div>
+            <div class="field"><span class="fl">成员可邀请他人</span><span class="fv" style="color:var(--t3)">关闭</span></div>
+          </div>
+
+          <button class="btn" onclick="openSheet('invite')">邀请同事协作</button>
+        </div>
+      </section>
+
+      <!-- ==================== 9 消息 ==================== -->
+      <section class="screen" data-id="msg" data-title="消息" data-tab="3">
+        <div class="body">
+          <div class="chips">
+            <div class="chip on">全部 8</div><div class="chip">待办 3</div>
+            <div class="chip">变更 4</div><div class="chip">预警 1</div>
+          </div>
+          <div class="card" style="padding:2px 13px">
+            <div class="todo"><span class="dot e"></span><div class="cx">
+              <div class="l1">M2511-038 型腔 A 线割已阻塞 1 天</div>
+              <div class="l2">原因：电极未到位 · 责任方 设计组 · 需今日处理</div></div></div>
+            <div class="todo"><span class="dot w"></span><div class="cx">
+              <div class="l1">MB-2511-041 模胚已到厂，待验收</div>
+              <div class="l2">精诚模胚 · 昨天 16:20 · 点击录入验收结论</div></div></div>
+            <div class="todo"><span class="dot"></span><div class="cx">
+              <div class="l1">王强 邀请你协作 M2510-097</div>
+              <div class="l2">权限：可更新加工工序 · 2 小时前</div></div></div>
+            <div class="todo"><span class="dot g"></span><div class="cx">
+              <div class="l1">M2511-038 型腔 A 火花机已完工</div>
+              <div class="l2">张伟 · 今天 14:20</div></div></div>
+            <div class="todo"><span class="dot"></span><div class="cx">
+              <div class="l1">M2511-038 已登记第 3 次修模</div>
+              <div class="l2">李工 · 新增 4 条工序 · 影响 T0</div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 10 我的 ==================== -->
+      <section class="screen" data-id="me" data-title="我的" data-tab="4">
+        <div class="body">
+          <div class="card" style="margin-top:2px;display:flex;align-items:center;gap:12px">
+            <div class="av" style="width:48px;height:48px;flex:0 0 48px;font-size:15px">李</div>
+            <div style="flex:1">
+              <div style="font-size:15px;font-weight:600">李工</div>
+              <div class="tiny" style="margin-top:2px">设计组 · 模具设计员 · 工号 0217</div>
+            </div>
+            <span class="tag tg-p">设计员</span>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">本职工作进度 <small>11月</small></div><div class="lk">切换月份 ›</div></div>
+            <div style="display:flex;align-items:center;gap:16px">
+              <div class="ring">
+                <svg width="92" height="92">
+                  <circle cx="46" cy="46" r="38" stroke="#EDEFF2" stroke-width="7" fill="none"/>
+                  <circle cx="46" cy="46" r="38" stroke="#1D9E75" stroke-width="7" fill="none"
+                    stroke-linecap="round" stroke-dasharray="239" stroke-dashoffset="19"/>
+                </svg>
+                <div class="ct"><b>88%</b><span>准时率</span></div>
+              </div>
+              <div style="flex:1">
+                <div class="kpi" style="grid-template-columns:1fr 1fr;margin-bottom:4px">
+                  <div style="text-align:left"><b>18</b><span>应完成</span></div>
+                  <div style="text-align:left"><b class="g">15</b><span>已完成</span></div>
+                  <div style="text-align:left"><b class="r">2</b><span>逾期</span></div>
+                  <div style="text-align:left"><b>1</b><span>进行中</span></div>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:12px;padding-top:11px;border-top:.5px solid #F1F3F5">
+              <div class="line" style="margin-top:0"><span class="nm">设计任务</span><span class="b"><i style="width:75%"></i></span><span class="v">6/8</span></div>
+              <div class="line"><span class="nm">审图</span><span class="b"><i class="g" style="width:100%"></i></span><span class="v">2/2</span></div>
+              <div class="line"><span class="nm">加工程序</span><span class="b"><i class="w" style="width:67%"></i></span><span class="v">4/6</span></div>
+              <div class="line"><span class="nm">修模设计</span><span class="b"><i style="width:100%"></i></span><span class="v">3/3</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">我的工作台</div></div>
+            <div class="field"><span class="fl">我承接的工序</span><span class="fv">7 项待完成 ›</span></div>
+            <div class="field"><span class="fl">我参与的模具</span><span class="fv">6 套 ›</span></div>
+            <div class="field"><span class="fl">我的录入记录</span><span class="fv">32 条 ›</span></div>
+            <div class="field"><span class="fl">我发起的协作</span><span class="fv">2 套模具 ›</span></div>
+          </div>
+
+          <div class="card">
+            <div class="hd"><div class="t">设置</div></div>
+            <div class="field"><span class="fl">消息提醒</span><span class="fv mut">订阅消息 已开启 ›</span></div>
+            <div class="field"><span class="fl">工序字典</span><span class="fv mut">查看 ›</span></div>
+            <div class="field"><span class="fl">关于与帮助</span><span class="fv mut">v1.0.0 ›</span></div>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /wrap -->
+
+    <div class="tab" id="tabbar">
+      <div class="ti on" data-go="home">
+        <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M9.5 20v-5h5v5"/></svg>
+        <span>工作台</span></div>
+      <div class="ti" data-go="molds">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="5" rx="1"/><rect x="4" y="11" width="16" height="5" rx="1"/><rect x="4" y="18" width="10" height="2.5" rx="1"/></svg>
+        <span>模具</span></div>
+      <div class="ti scan" data-go="bases">
+        <svg viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9"/><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9"/><path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M4 12h16"/></svg>
+        <span>扫码</span></div>
+      <div class="ti" data-go="msg">
+        <svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5h-15S6 13 6 9z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
+        <span>消息</span></div>
+      <div class="ti" data-go="me">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/></svg>
+        <span>我的</span></div>
+    </div>
+
+    <div class="mask" id="mask" onclick="closeSheet()"></div>
+
+    <div class="sheet" id="sheetRev">
+      <h3>确认登记第 3 次修模</h3>
+      <p class="sd">模号 M2511-038 · 修模次数 R2 → R3</p>
+      <div class="card" style="margin:0 0 6px;background:#FAFBFC">
+        <div class="field" style="padding:8px 0"><span class="fl">修模原因</span><span class="fv">客户设变</span></div>
+        <div class="field" style="padding:8px 0"><span class="fl">新增工序</span><span class="fv">4 条（型腔 A / 行位 C1 / 镶件 E07·E08）</span></div>
+        <div class="field" style="padding:8px 0"><span class="fl">影响 T0</span><span class="fv" style="color:var(--wn)">是，将通知项目经理</span></div>
+        <div class="field" style="padding:8px 0;border-bottom:0"><span class="fl">计划完成</span><span class="fv">12-06</span></div>
+      </div>
+      <div class="notice" style="margin-bottom:0">登记后 mold.current_revision 更新为 3，并写入一条修模流水；历史 R0-R2 记录保留可查。</div>
+      <div class="acts">
+        <button class="btn gh" onclick="closeSheet()">取消</button>
+        <button class="btn" onclick="closeSheet();toast('已登记 R3，新增 4 条工序，已通知 3 人')">确认登记</button>
+      </div>
+    </div>
+
+    <div class="sheet" id="sheetInvite">
+      <h3>邀请同事协作</h3>
+      <p class="sd">被邀请人扫码或输入邀请码后，可在自己的小程序内查看/更新本模具</p>
+      <div class="tiny" style="margin-bottom:7px">授权级别</div>
+      <div class="seg" style="margin-bottom:12px">
+        <b>仅查看</b><b class="on">可更新工序</b><b>可管理</b>
+      </div>
+      <div class="tiny" style="margin-bottom:7px">有效期</div>
+      <div class="seg" style="margin-bottom:14px">
+        <b>7 天</b><b class="on">30 天</b><b>长期</b>
+      </div>
+      <div class="code">AC7K2M</div>
+      <p class="sd" style="text-align:center;margin:8px 0 0">邀请码 24 小时内有效 · 最多 10 人使用</p>
+      <div class="acts">
+        <button class="btn gh" onclick="closeSheet()">取消</button>
+        <button class="btn" onclick="closeSheet();toast('已生成分享卡片，可发送到微信群')">分享给同事</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<div style="font-size:11.5px;color:#8A9099;max-width:390px;line-height:1.7;text-align:center">
+  原型仅示意结构与交互，数据为示例。实际开发按小程序规范适配真机。
+</div>
+</main>
+
+<script>
+var cur = 'home';
+function go(id){
+  var s = document.querySelector('.screen[data-id="'+id+'"]');
+  if(!s) return;
+  document.querySelectorAll('.screen').forEach(function(el){ el.classList.toggle('on', el===s); });
+  document.getElementById('navTitle').textContent = s.dataset.title || '';
+  var back = s.dataset.back;
+  var nb = document.getElementById('navBack');
+  nb.style.visibility = back ? 'visible' : 'hidden';
+  nb.onclick = function(){ if(back) go(back); };
+  document.getElementById('navRight').textContent = s.dataset.right || '';
+  var tab = s.dataset.tab;
+  document.getElementById('tabbar').style.display = (tab === '-' || tab === undefined) ? 'none' : 'flex';
+  if(tab !== '-' && tab !== undefined){
+    var idx = parseInt(tab,10);
+    document.querySelectorAll('.tab .ti').forEach(function(el,i){ el.classList.toggle('on', i===idx); });
+  }
+  document.querySelectorAll('#nav a').forEach(function(a){ a.classList.toggle('on', a.dataset.go===id); });
+  var b = s.querySelector('.body'); if(b) b.scrollTop = 0;
+  cur = id;
+  try{ history.replaceState(null,'','#'+id); }catch(err){}
+}
+document.addEventListener('click', function(e){
+  var t = e.target.closest('[data-go]');
+  if(t && !t.classList.contains('ti')){ go(t.dataset.go); }
+});
+document.querySelectorAll('.tab .ti').forEach(function(el){ el.onclick = function(){ go(el.dataset.go); }; });
+document.querySelectorAll('.chip').forEach(function(c){
+  c.onclick = function(){
+    if(c.closest('.chips')){
+      c.parentNode.querySelectorAll('.chip').forEach(function(x){ x.classList.remove('on'); });
+      c.classList.add('on');
+    } else {
+      c.parentNode.querySelectorAll('.chip').forEach(function(x){ x.classList.remove('on'); });
+      c.classList.add('on');
+    }
+  };
+});
+document.querySelectorAll('.seg').forEach(function(sg){
+  sg.querySelectorAll('b').forEach(function(b){
+    b.onclick = function(){
+      sg.querySelectorAll('b').forEach(function(x){ x.classList.remove('on'); });
+      b.classList.add('on');
+    };
+  });
+});
+function openSheet(k){
+  document.getElementById('mask').classList.add('on');
+  document.getElementById(k==='rev'?'sheetRev':'sheetInvite').classList.add('on');
+}
+function closeSheet(){
+  document.getElementById('mask').classList.remove('on');
+  document.getElementById('sheetRev').classList.remove('on');
+  document.getElementById('sheetInvite').classList.remove('on');
+}
+var tt;
+function toast(msg){
+  var el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(function(){ el.classList.remove('on'); }, 2200);
+}
+var h = (location.hash || '').replace('#','');
+go(h && document.querySelector('.screen[data-id="'+h+'"]') ? h : 'home');
+window.addEventListener('hashchange', function(){
+  var k = (location.hash || '').replace('#','');
+  if(k && document.querySelector('.screen[data-id="'+k+'"]')) go(k);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+.wrap {
+  padding-top: 4rpx;
+}
+
+.sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 12rpx 4rpx 14rpx;
+}
+
+.ahd {
+  padding: 12rpx 4rpx 20rpx;
+}
+
+.a-no {
+  font-size: 34rpx;
+  font-weight: 700;
+  letter-spacing: 0.4rpx;
+}
+
+.a-part {
+  font-size: 26rpx;
+  color: #4A5057;
+  margin-left: 14rpx;
+}
+
+.a-back {
+  font-size: 23rpx;
+  color: #1B5FBE;
+}
+
+.a-sum {
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  color: #7A828C;
+}
+
+.dsp {
+  margin: 0 8rpx;
+  color: #C3C8CE;
+}
+
+.phint {
+  display: inline-block;
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: #B5731A;
+  background: #FDF1E3;
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+}
+
+/* 整体外发行 */
+.arow {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.arow:last-child {
+  border-bottom: 0;
+}
+
+.a-ic {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 14rpx;
+  line-height: 56rpx;
+  text-align: center;
+  font-size: 24rpx;
+  font-weight: 600;
+  flex: none;
+}
+
+.ic-base {
+  background: #E8F0FB;
+  color: #1B5FBE;
+}
+
+.ic-hr {
+  background: #FBEEE6;
+  color: #C0562A;
+}
+
+.a-nm {
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+/* 供应商选择器 */
+.pick {
+  font-size: 24rpx;
+  color: #1B5FBE;
+  max-width: 260rpx;
+  text-align: right;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ar {
+  color: #B6BCC4;
+  margin-left: 6rpx;
+}
+
+/* 零件卡 */
+.ph {
+  display: flex;
+  align-items: center;
+  padding: 22rpx 24rpx;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.p-nm {
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-right: 10rpx;
+}
+
+.cr {
+  width: 34rpx;
+  text-align: right;
+  color: #B6BCC4;
+  font-size: 22rpx;
+  flex: none;
+}
+
+.procs {
+  background: #FAFBFC;
+  padding: 6rpx 24rpx 14rpx;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  height: 76rpx;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.prow:last-child {
+  border-bottom: 0;
+}
+
+.pr-nm {
+  flex: 1;
+  font-size: 24rpx;
+  margin-left: 14rpx;
+  color: #3A4048;
+}
+
+.pr-st {
+  font-size: 20rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 6rpx;
+  margin-right: 14rpx;
+}
+
+.pr-pick {
+  font-size: 22rpx;
+  color: #6E767F;
+  max-width: 230rpx;
+  text-align: right;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pr-pick.is-out {
+  color: #B5731A;
+}
+
+.tips {
+  padding: 4rpx 8rpx 22rpx;
+}
+
+.tip {
+  font-size: 21rpx;
+  color: #9AA0A8;
+  line-height: 1.85;
+}
+
+/* 录入零件入口：无权限时置灰但仍可点，点了走"切换身份"提示 */
+.addp {
+  font-size: 22rpx;
+  color: #1B5FBE;
+  background: #E8F0FB;
+  padding: 6rpx 14rpx;
+  border-radius: 8rpx;
+  white-space: nowrap;
+}
+
+.addp.off {
+  color: #9AA0A8;
+  background: #F1F3F5;
+}
+
+/* 补录件的删除入口 */
+.del {
+  flex: none;
+  margin-left: 10rpx;
+  font-size: 20rpx;
+  color: #D64545;
+  background: #FCEAEA;
+  padding: 6rpx 12rpx;
+  border-radius: 6rpx;
+}

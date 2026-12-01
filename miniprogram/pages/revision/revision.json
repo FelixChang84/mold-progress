@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "修模录入",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

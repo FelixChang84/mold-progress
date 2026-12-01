@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "模具详情",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

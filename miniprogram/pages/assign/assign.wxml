@@ -1,0 +1,98 @@
+<view class="wrap">
+
+  <brand />
+
+  <block wx:if="{{d}}">
+
+  <view class="ahd">
+    <view class="row-between">
+      <view class="row">
+        <text class="a-no mono">{{d.no}}</text>
+        <text class="a-part">{{d.part}}</text>
+      </view>
+      <text class="a-back" bindtap="goDetail">详情 ›</text>
+    </view>
+    <view class="a-sum">
+      <text>外发 <text class="num strong">{{d.outs}}</text> 项</text>
+      <text class="dsp">·</text>
+      <text>本厂 <text class="num strong">{{d.owns}}</text> 项</text>
+      <text class="dsp">·</text>
+      <text>涉及 <text class="num strong">{{supCount}}</text> 家供应商</text>
+    </view>
+    <view wx:if="{{permHint}}" class="phint">{{permHint}}操作</view>
+  </view>
+
+  <!-- 整体外发件 -->
+  <view class="card">
+    <view class="card-hd">
+      <view class="card-ttl">整体外发件</view>
+      <view class="card-sub">供应商做好后整体交付</view>
+    </view>
+
+    <view class="arow" wx:for="{{items}}" wx:key="target">
+      <view class="a-ic ic-{{item.kind}}">{{item.kind==='base'?'胚':'热'}}</view>
+      <view class="grow" style="margin-left:14rpx">
+        <view class="a-nm">{{item.name}}</view>
+        <view class="tiny">{{item.sub}} · {{item.stText}} {{item.pct}}%</view>
+      </view>
+      <picker mode="selector" range="{{item.optNames}}" value="{{item.pickIdx}}"
+              data-target="{{item.target}}" bindchange="onPick">
+        <view class="pick">{{item.pickTxt}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- 零件 -->
+  <view class="sec-hd">
+    <view class="card-ttl">零件加工项 · {{parts.length}} 件</view>
+    <view class="row">
+      <view class="addp {{canIntake?'':'off'}}" catchtap="onAddPart">+ 录入零件</view>
+      <view class="card-sub" style="margin-left:16rpx" bindtap="onExpand">{{expandAll ? '收起全部' : '展开全部'}}</view>
+    </view>
+  </view>
+
+
+  <view class="card card-flat" wx:for="{{parts}}" wx:key="target" wx:for-item="pt" wx:for-index="pi">
+    <view class="ph" bindtap="onToggle" data-i="{{pi}}">
+      <view class="grow">
+        <view class="row">
+          <text class="p-nm">{{pt.name}}</text>
+          <text class="tag {{pt.mode==='out'?'tag-out':(pt.mode==='mix'?'tag-gray':'tag-own')}}">{{pt.modeText}}</text>
+        </view>
+        <view class="tiny">{{pt.sub}} · {{pt.stText}} {{pt.pct}}%</view>
+      </view>
+      <view catchtap="noop">
+        <picker mode="selector" range="{{pt.optNames}}" value="{{pt.pickIdx}}"
+                data-target="{{pt.target}}" bindchange="onPick">
+          <view class="pick">{{pt.pickTxt}}<text class="ar">›</text></view>
+        </picker>
+      </view>
+      <view wx:if="{{pt.manual}}" class="del" catchtap="onDelPart" data-name="{{pt.name}}">删</view>
+      <view class="cr">{{pt.open?'▾':'▸'}}</view>
+    </view>
+
+    <view class="procs" wx:if="{{pt.open}}">
+      <view class="prow" wx:for="{{pt.procs}}" wx:for-item="p" wx:key="code">
+        <view class="dot {{p.stCls==='st-done'?'dot-done':(p.stCls==='st-run'?'dot-doing':(p.stCls==='st-blk'?'dot-blk':'dot'))}}"></view>
+        <view class="pr-nm">{{p.name}}</view>
+        <view class="pr-st {{p.stCls}}">{{p.stText}}</view>
+        <picker mode="selector" range="{{p.optNames}}" value="{{p.pickIdx}}"
+                data-target="proc:{{pt.name}}:{{p.code}}" bindchange="onPick">
+          <view class="pr-pick {{p.mode==='out'?'is-out':''}}">{{p.pickTxt}}<text class="ar">›</text></view>
+        </picker>
+      </view>
+    </view>
+  </view>
+
+  <view class="tips">
+    <view class="tip">模胚、热流道是整体外发件，只换供应商，不拆工序。</view>
+    <view class="tip">零件可整件交给一家，也可以只把某道工序外发（如慢走丝、快走丝、CNC）。</view>
+    <view class="tip">改承接方会立即反映到详情页与供应页，并写进变更流水。</view>
+    <view class="tip">「+ 录入零件」用于改模拆件、临时加镶件：录入后自动铺 7 道工序，再逐道指加工商。</view>
+  </view>
+
+  <view class="btn btn-line" bindtap="goSuppliers">供应商名录 · 新增 / 停用</view>
+
+</block>
+
+</view>

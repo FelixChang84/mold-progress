@@ -1,0 +1,124 @@
+.wrap {
+  padding-top: 4rpx;
+}
+
+.shd {
+  padding: 12rpx 4rpx 20rpx;
+}
+
+.add-btn {
+  font-size: 24rpx;
+  color: #1B5FBE;
+  background: #ffffff;
+  border: 1rpx solid #DDE1E6;
+  border-radius: 30rpx;
+  padding: 10rpx 24rpx;
+  flex: none;
+}
+
+.phint {
+  display: inline-block;
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  color: #B5731A;
+  background: #FDF1E3;
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+}
+
+/* 新增表单 */
+.fr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 84rpx;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.fl {
+  font-size: 26rpx;
+  color: #4A5057;
+  width: 170rpx;
+  flex: none;
+}
+
+.req {
+  color: #D64545;
+  margin-left: 4rpx;
+}
+
+.fi {
+  flex: 1;
+  text-align: right;
+  font-size: 26rpx;
+}
+
+.pick {
+  text-align: right;
+}
+
+.ar {
+  color: #B6BCC4;
+  margin-left: 10rpx;
+}
+
+/* 筛选 chips */
+.chips {
+  white-space: nowrap;
+  margin-bottom: 16rpx;
+}
+
+.chip {
+  display: inline-block;
+  font-size: 23rpx;
+  color: #5F6673;
+  background: #ffffff;
+  border: 1rpx solid #EAECEF;
+  border-radius: 30rpx;
+  padding: 10rpx 24rpx;
+  margin-right: 12rpx;
+}
+
+.chip-on {
+  background: #1B5FBE;
+  border-color: #1B5FBE;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* 供应商行 */
+.srow {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #F0F2F5;
+}
+
+.srow:last-child {
+  border-bottom: 0;
+}
+
+.s-nm {
+  font-size: 27rpx;
+  font-weight: 600;
+}
+
+.s-nm.is-off {
+  color: #9AA0A8;
+  font-weight: 400;
+}
+
+.s-act {
+  font-size: 22rpx;
+  color: #7A828C;
+  border: 1rpx solid #E1E5EA;
+  border-radius: 8rpx;
+  padding: 6rpx 18rpx;
+  flex: none;
+}
+
+.tips {
+  font-size: 21rpx;
+  color: #9AA0A8;
+  padding: 4rpx 8rpx;
+}

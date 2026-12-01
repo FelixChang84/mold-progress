@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "模号建档",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

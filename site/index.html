@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>松宝工模部 · 模号进度协同</title>
+<meta name="description" content="面向注塑模具部的模号全流程协同工具：主管建号、设计判定承接方式、采购与文员登记模胚与热流道外发、钳工按工序更新进度，自动汇总每套模具的完成率。" />
+<style>
+:root {
+  --bg: #F4F5F7;
+  --card: #ffffff;
+  --line: #EAECEF;
+  --line-soft: #F0F2F4;
+  --txt: #171A1F;
+  --txt2: #3A4048;
+  --txt3: #5F6673;
+  --mut: #7A828C;
+  --mut2: #9AA0A8;
+  --mut3: #B4BAC2;
+  --pri: #1B5FBE;
+  --pri-soft: #E8F0FB;
+  --ok: #12966B;
+  --ok-soft: #E4F4EC;
+  --wn: #B5731A;
+  --wn-soft: #FDF1E3;
+  --er: #D64545;
+  --er-soft: #FCEAEA;
+  --wait-soft: #F1F3F5;
+  --grad: linear-gradient(135deg, #17457F 0%, #1B5FBE 58%, #2E7BD0 100%);
+  --shadow: 0 2px 8px rgba(23,26,31,.03);
+  --shadow-hero: 0 10px 30px rgba(23,69,127,.18);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--txt); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-size: 15px;
+  line-height: 1.5;
+}
+a { color: inherit; text-decoration: none; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+.mono { font-family: Menlo, Consolas, "SF Mono", monospace; letter-spacing: .4px; }
+
+/* ===== 顶部导航 ===== */
+.nav {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(255,255,255,.92); backdrop-filter: saturate(180%) blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.nav-in { max-width: 1120px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; }
+.nav-logo { display: flex; align-items: center; gap: 12px; }
+.nav-mark { width: 40px; height: 40px; border-radius: 10px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 6px rgba(23,26,31,.06); display: flex; align-items: center; justify-content: center; }
+.nav-mark img { width: 28px; height: 18px; object-fit: contain; }
+.nav-txt b { font-size: 16px; font-weight: 700; letter-spacing: 1px; display: block; line-height: 1.2; }
+.nav-txt span { font-size: 11px; color: var(--mut2); letter-spacing: .6px; }
+.nav-sp { flex: 1; }
+.nav-badge { font-size: 12px; color: var(--pri); background: var(--pri-soft); padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+
+/* ===== Hero ===== */
+.hero-sec { max-width: 1120px; margin: 0 auto; padding: 48px 24px 32px; display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+.hero-copy h1 { font-size: 40px; font-weight: 800; letter-spacing: -1px; line-height: 1.18; }
+.hero-copy h1 .hl { color: var(--pri); }
+.hero-copy p.lead { margin-top: 16px; font-size: 17px; color: var(--mut); max-width: 40ch; }
+.chips { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { font-size: 13px; color: var(--txt3); background: #fff; border: 1px solid var(--line); padding: 8px 14px; border-radius: 999px; }
+.chip b { color: var(--pri); font-weight: 600; }
+.hero-cta { margin-top: 28px; display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-block; height: 44px; line-height: 44px; padding: 0 22px; border-radius: 12px; font-size: 15px; font-weight: 600; text-align: center; }
+.btn-pri { background: var(--pri); color: #fff; box-shadow: 0 6px 16px rgba(27,95,190,.25); }
+.btn-line { background: #fff; border: 1px solid #DDE1E6; color: var(--txt2); }
+
+/* ===== 手机外壳 ===== */
+.phone-wrap { display: flex; justify-content: center; }
+.phone {
+  width: 400px; max-width: 100%;
+  background: var(--bg);
+  border-radius: 40px;
+  border: 10px solid #10141A;
+  box-shadow: 0 30px 60px rgba(23,26,31,.28), 0 0 0 1px rgba(0,0,0,.06);
+  height: min(760px, 82vh);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.phone::-webkit-scrollbar { display: none; }
+
+/* ===== 应用内样式（复刻小程序工作台） ===== */
+.app { padding: 0 12px 28px; }
+.brand { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 8px; }
+.brand-main { display: flex; align-items: center; min-width: 0; flex: 1; }
+.brand-tile { width: 48px; height: 32px; border-radius: 8px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 6px rgba(23,26,31,.05); display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+.brand-tile img { width: 34px; height: 21px; object-fit: contain; }
+.brand-line { width: 1px; height: 22px; background: #E4E7EB; margin: 0 8px; flex: none; }
+.brand-txt { min-width: 0; flex: 1; }
+.brand-nm { font-size: 15px; font-weight: 700; letter-spacing: .8px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sb { font-size: 9px; color: var(--mut2); letter-spacing: .6px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-tag { flex: none; margin-left: 8px; font-size: 10px; line-height: 1; padding: 5px 7px; border-radius: 4px; color: var(--pri); background: var(--pri-soft); white-space: nowrap; }
+
+/* 状态条 */
+.cl-bar { display: flex; align-items: center; margin-bottom: 10px; padding: 7px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+.cl-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--ok); margin-right: 7px; }
+.cl-t { flex: 1; min-width: 0; font-size: 11px; color: var(--txt3); line-height: 1.4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cl-go { flex: none; margin-left: 6px; font-size: 10px; color: var(--mut2); }
+
+/* Hero 卡片 */
+.hero { margin: 10px 0; padding: 18px 16px 14px; border-radius: 14px; background: var(--grad); color: #fff; box-shadow: var(--shadow-hero); }
+.hero-top { display: flex; align-items: center; justify-content: space-between; }
+.hero-t { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.hero-d { font-size: 11px; color: rgba(255,255,255,.62); margin-top: 2px; }
+.idp { display: flex; align-items: center; background: rgba(255,255,255,.14); border-radius: 20px; padding: 4px 8px 4px 4px; }
+.idp-av { width: 26px; height: 26px; border-radius: 50%; line-height: 26px; text-align: center; font-size: 12px; font-weight: 600; color: #fff; }
+.idp-tx { margin-left: 5px; }
+.idp-n { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.idp-r { font-size: 9px; color: rgba(255,255,255,.66); line-height: 1.2; }
+.idp-ar { font-size: 9px; color: rgba(255,255,255,.7); margin-left: 4px; }
+.hero-k { display: flex; align-items: center; margin-top: 16px; }
+.hk { flex: 1; }
+.hk-v { font-size: 23px; font-weight: 700; line-height: 1.1; letter-spacing: -.5px; }
+.hk-u { font-size: 12px; font-weight: 500; margin-left: 1px; color: rgba(255,255,255,.75); }
+.hk-er { color: #FFC9C9; }
+.hk-l { font-size: 10px; color: rgba(255,255,255,.6); margin-top: 3px; }
+.hk-sep { width: 1px; height: 23px; background: rgba(255,255,255,.16); margin: 0 4px; }
+.quick { display: flex; margin-top: 14px; }
+.qk { flex: 1; text-align: center; font-size: 11.5px; padding: 7px 0; border-radius: 6px; background: rgba(255,255,255,.13); color: rgba(255,255,255,.92); margin-right: 6px; cursor: default; }
+.qk:last-child { margin-right: 0; }
+
+/* 通用卡片 */
+.card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.card-ttl { font-size: 15px; font-weight: 600; letter-spacing: .1px; }
+.card-sub { font-size: 11px; color: var(--mut2); }
+.divider { height: 1px; background: #EDEFF2; margin: 10px 0; }
+.sec-hd { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 2px 8px; }
+.sec-hd .card-ttl { font-size: 15px; }
+
+/* 我的本职 */
+.my-k { display: flex; margin: 2px 0 4px; }
+.mk { flex: 1; text-align: center; }
+.mk-v { font-size: 19px; font-weight: 700; line-height: 1.15; letter-spacing: -.3px; }
+.mk-l { font-size: 10px; color: var(--mut2); margin-top: 2px; }
+.todo { display: flex; align-items: center; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.todo:first-of-type { border-top: none; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #D8DCE2; flex: none; }
+.dot-doing { background: var(--pri); box-shadow: 0 0 0 3px rgba(27,95,190,.13); }
+.dot-done { background: var(--ok); }
+.dot-blk { background: var(--er); box-shadow: 0 0 0 3px rgba(214,69,69,.13); }
+.td-no { font-size: 11px; color: var(--pri); font-weight: 600; }
+.td-nm { font-size: 12.5px; color: var(--txt); margin-top: 1px; }
+.td-r { text-align: right; margin-right: 7px; }
+.td-r .tiny { font-size: 10px; color: var(--mut2); }
+.tag { display: inline-block; font-size: 10px; line-height: 16px; padding: 0 5px; border-radius: 3px; white-space: nowrap; margin-top: 2px; }
+.st-run { background: var(--pri-soft); color: var(--pri); }
+.st-done { background: var(--ok-soft); color: var(--ok); }
+.st-wait { background: var(--wait-soft); color: #8A9099; }
+.st-blk { background: var(--er-soft); color: var(--er); }
+.tag-out { background: var(--wn-soft); color: var(--wn); }
+.td-btn { font-size: 11px; color: var(--pri); background: var(--pri-soft); border-radius: 5px; padding: 5px 10px; flex: none; }
+.empty { padding: 24px 0; text-align: center; color: var(--mut2); font-size: 12px; }
+
+/* 六段流程 */
+.rail { display: flex; margin-top: 6px; }
+.rseg { flex: 1; height: 14px; position: relative; display: flex; align-items: center; justify-content: center; }
+.rl-line { position: absolute; top: 6.5px; height: 1px; background: #E3E6EA; }
+.rl-l { left: 0; right: 50%; }
+.rl-r { left: 50%; right: 0; }
+.rdot { width: 9px; height: 9px; border-radius: 50%; background: #D8DCE2; position: relative; z-index: 1; box-shadow: 0 0 0 2px #fff; }
+.rdot-done { background: var(--ok); }
+.rdot-doing { background: var(--pri); box-shadow: 0 0 0 2.5px rgba(27,95,190,.16); }
+.rdot-blk { background: var(--er); box-shadow: 0 0 0 2.5px rgba(214,69,69,.16); }
+.rlabels { display: flex; margin-top: 4px; }
+.rl { flex: 1; text-align: center; }
+.rl-nm { font-size: 9.5px; color: var(--txt3); }
+.rl-ct { font-size: 11px; font-weight: 600; color: var(--txt); margin-top: 1px; }
+.flow-note { display: flex; align-items: baseline; }
+.fn-k { font-size: 11px; color: var(--mut2); }
+.fn-v { font-size: 11.5px; color: var(--txt2); margin-left: 6px; }
+
+/* 角色 */
+.roles { display: flex; flex-wrap: wrap; margin: 0 -4px 6px; }
+.role { width: calc(50% - 8px); margin: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; box-shadow: var(--shadow); cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .1s; }
+.role:hover { transform: translateY(-1px); }
+.role-on { border-color: var(--pri); box-shadow: 0 0 0 2px rgba(27,95,190,.12); }
+.role-hd { display: flex; align-items: center; }
+.role-av { width: 28px; height: 28px; border-radius: 50%; line-height: 28px; text-align: center; color: #fff; font-size: 12px; font-weight: 600; flex: none; }
+.role-nm { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.role-n2 { font-size: 9.5px; color: var(--mut2); line-height: 1.25; }
+.role-ft { display: flex; align-items: baseline; margin-top: 7px; }
+.role-ct { font-size: 17px; font-weight: 700; line-height: 1; }
+.role-cl { font-size: 9.5px; color: var(--mut2); margin-left: 3px; }
+.role-ov { font-size: 9.5px; color: var(--er); margin-left: 5px; }
+.role-sc { font-size: 9.5px; color: var(--mut); margin-top: 4px; line-height: 1.4; }
+
+/* 供应 */
+.sup { display: flex; }
+.supi { flex: 1; text-align: center; padding: 0 2px; }
+.sup-ic { width: 31px; height: 31px; line-height: 31px; border-radius: 9px; margin: 0 auto 5px; font-size: 13px; font-weight: 600; }
+.ic-base { background: var(--pri-soft); color: var(--pri); }
+.ic-hr { background: var(--wn-soft); color: var(--wn); }
+.ic-part { background: var(--ok-soft); color: var(--ok); }
+.sup-nm { font-size: 11.5px; color: var(--txt2); }
+.sup-vl { font-size: 15px; font-weight: 700; margin-top: 1px; letter-spacing: -.2px; }
+.sup-sb { font-size: 9px; color: var(--mut2); margin-top: 1px; line-height: 1.3; }
+.bar { height: 5px; background: #EEF0F3; border-radius: 3px; overflow: hidden; margin-top: 5px; }
+.bar-fill { height: 100%; border-radius: 3px; background: var(--pri); }
+.bar-ok { background: var(--ok); }
+.bar-blk { background: var(--er); }
+.bar-sm { height: 3px; }
+.sup-pc { font-size: 9.5px; color: var(--mut2); margin-top: 2px; }
+.oo { display: flex; }
+.oo-i { flex: 1; display: flex; align-items: center; }
+.oo-d { width: 5px; height: 5px; border-radius: 50%; margin-right: 5px; }
+.oo-k { font-size: 10.5px; color: var(--txt3); }
+.oo-v { font-size: 10.5px; color: var(--txt); font-weight: 600; margin-left: 4px; }
+
+/* 七道工序 */
+.prail { display: flex; align-items: flex-end; padding: 4px 0 2px; }
+.pr { flex: 1; text-align: center; }
+.pr-pct { font-size: 9px; color: var(--mut2); margin-bottom: 3px; }
+.pr-bar { width: 17px; height: 44px; background: #EEF0F3; border-radius: 4px; margin: 0 auto 4px; display: flex; align-items: flex-end; overflow: hidden; }
+.pr-fill { width: 100%; border-radius: 4px; min-height: 2px; background: var(--pri); }
+.pstep-blk { background: var(--er); }
+.pstep-done { background: var(--ok); }
+.pr-nm { font-size: 10px; color: var(--txt2); line-height: 1.2; }
+.pr-n { font-size: 9px; color: var(--mut2); margin-top: 1px; }
+.prail-note { font-size: 10px; color: var(--mut2); line-height: 1.5; }
+
+/* 在制模具 */
+.mcard { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; box-shadow: var(--shadow); }
+.mc-no { font-size: 14.5px; font-weight: 700; color: var(--pri); }
+.mc-part { font-size: 12px; color: var(--txt3); margin-left: 6px; }
+.mc-pct { font-size: 11px; font-weight: 600; color: var(--txt2); }
+.mc-meta { font-size: 10px; color: var(--mut2); margin-top: 3px; display: flex; justify-content: space-between; }
+
+/* 告警 */
+.al { display: flex; align-items: center; padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.al:first-of-type { border-top: none; padding-top: 0; }
+.al-d { width: 5px; height: 5px; border-radius: 50%; margin-right: 6px; flex: none; }
+.al-t { flex: 1; font-size: 12.5px; color: var(--txt2); }
+.al-v { font-size: 11px; color: var(--mut); margin-left: 6px; }
+.foot { text-align: center; font-size: 10px; color: var(--mut3); padding: 6px 0 0; }
+
+/* ===== 功能亮点 ===== */
+.feat { max-width: 1120px; margin: 0 auto; padding: 20px 24px 56px; }
+.feat-hd { text-align: center; margin-bottom: 28px; }
+.feat-hd h2 { font-size: 26px; font-weight: 800; letter-spacing: -.5px; }
+.feat-hd p { color: var(--mut); margin-top: 8px; }
+.feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.feat-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); }
+.feat-ic { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; margin-bottom: 14px; }
+.feat-card h3 { font-size: 17px; font-weight: 700; }
+.feat-card p { font-size: 13.5px; color: var(--mut); margin-top: 8px; line-height: 1.65; }
+
+/* ===== 页脚 ===== */
+.footer { border-top: 1px solid var(--line); background: #fff; padding: 32px 24px; }
+.footer-in { max-width: 1120px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.footer-logo { display: flex; align-items: center; gap: 12px; }
+.footer-logo img { height: 34px; width: auto; }
+.footer-txt { text-align: right; font-size: 12px; color: var(--mut2); line-height: 1.6; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 900px) {
+  .hero-sec { grid-template-columns: 1fr; gap: 28px; padding: 32px 20px 20px; }
+  .hero-copy h1 { font-size: 30px; }
+  .phone-wrap { order: -1; }
+  .phone { width: 100%; max-width: 420px; height: auto; max-height: none; border: none; border-radius: 20px; box-shadow: none; overflow: visible; }
+  .feat-grid { grid-template-columns: 1fr; }
+  .nav-badge span { display: none; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-in">
+    <div class="nav-logo">
+      <div class="nav-mark"><img src="assets/logo-mark.png" alt="松宝工模部" /></div>
+      <div class="nav-txt"><b>松宝工模部</b><span>SUNG POWER TOOLING</span></div>
+    </div>
+    <div class="nav-sp"></div>
+    <div class="nav-badge">模号进度协同 · <span>网页演示版</span></div>
+  </div>
+</nav>
+
+<section class="hero-sec">
+  <div class="hero-copy">
+    <h1>每套模具的进度，<br />一屏<span class="hl">看清、看全、看准</span></h1>
+    <p class="lead">面向注塑模具部的模号全流程协同工具：主管建号、设计判定承接方式、采购与文员登记模胚与热流道外发、钳工按工序更新进度，自动汇总每套模具的完成率。</p>
+    <div class="chips">
+      <span class="chip"><b>主管</b> 建号开工</span>
+      <span class="chip"><b>设计</b> 确认与承接</span>
+      <span class="chip"><b>采购·文员</b> 登记外发</span>
+      <span class="chip"><b>钳工</b> 工序跟踪</span>
+      <span class="chip"><b>自动</b> 进度汇总</span>
+    </div>
+    <div class="hero-cta">
+      <a class="btn btn-pri" href="#demo">查看界面演示</a>
+      <a class="btn btn-line" href="#feat">了解功能</a>
+    </div>
+  </div>
+
+  <div class="phone-wrap" id="demo">
+    <div class="phone">
+      <div class="app">
+
+        <!-- 品牌条 -->
+        <div class="brand">
+          <div class="brand-main">
+            <div class="brand-tile"><img src="assets/logo-mark.png" alt="" /></div>
+            <div class="brand-line"></div>
+            <div class="brand-txt">
+              <div class="brand-nm">松宝工模部</div>
+              <div class="brand-sb">SUNG POWER TOOLING</div>
+            </div>
+          </div>
+          <div class="brand-tag">全部模号</div>
+        </div>
+
+        <!-- 状态条 -->
+        <div class="cl-bar">
+          <div class="cl-dot"></div>
+          <div class="cl-t">演示数据 · 数据仅存于本机，不上传</div>
+          <div class="cl-go">成员 ›</div>
+        </div>
+
+        <!-- Hero -->
+        <div class="hero">
+          <div class="hero-top">
+            <div>
+              <div class="hero-t">模号进度协同</div>
+              <div class="hero-d" id="todayTxt"></div>
+            </div>
+            <div class="idp" id="idp" title="点击下方角色卡切换身份">
+              <div class="idp-av" id="idpAv">张</div>
+              <div class="idp-tx">
+                <div class="idp-n" id="idpN">张福辉</div>
+                <div class="idp-r" id="idpR">设计组长</div>
+              </div>
+              <div class="idp-ar">▾</div>
+            </div>
+          </div>
+          <div class="hero-k">
+            <div class="hk"><div class="hk-v num">52<text class="hk-u">%</text></div><div class="hk-l">平均进度</div></div>
+            <div class="hk-sep"></div>
+            <div class="hk"><div class="hk-v num">13</div><div class="hk-l">在制套数</div></div>
+            <div class="hk-sep"></div>
+            <div class="hk"><div class="hk-v num hk-er">2</div><div class="hk-l">阻塞模具</div></div>
+          </div>
+          <div class="quick">
+            <div class="qk">新建模号</div><div class="qk">扫码查模</div><div class="qk">修模录入</div><div class="qk">协作成员</div>
+          </div>
+        </div>
+
+        <!-- 我的本职 -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-ttl" id="myTitle">我的本职 · 设计组长</div>
+            <div class="card-sub">全部 37 项 ›</div>
+          </div>
+          <div class="my-k">
+            <div class="mk"><div class="mk-v num c-pri" id="mkTodo">1</div><div class="mk-l">待完成</div></div>
+            <div class="mk"><div class="mk-v num c-er" id="mkOver">1</div><div class="mk-l">逾期</div></div>
+            <div class="mk"><div class="mk-v num c-ok" id="mkDone">36</div><div class="mk-l">已完成</div></div>
+            <div class="mk"><div class="mk-v num" id="mkRate">97%</div><div class="mk-l">完成率</div></div>
+          </div>
+          <div class="todo">
+            <div class="dot dot-blk"></div>
+            <div class="grow" style="margin-left:7px">
+              <div><span class="mono td-no">SP26135</span> <span class="td-nm">热流道 · 选型 · 点位确认</span></div>
+            </div>
+            <div class="td-r"><div class="tiny">11/11</div><div class="tag st-blk">逾期</div></div>
+          </div>
+        </div>
+
+        <!-- 六段流程 -->
+        <div class="card">
+          <div class="card-hd"><div class="card-ttl">全流程</div><div class="card-sub">按角色先后 · 括号内为停留套数</div></div>
+          <div class="rail" id="rail"></div>
+          <div class="rlabels" id="rlabels"></div>
+          <div class="divider"></div>
+          <div class="flow-note"><span class="fn-k">当前卡点</span><span class="fn-v">报价定外发 6 套 · 加工执行 6 套 · 钳工装配 1 套</span></div>
+        </div>
+
+        <!-- 角色分工 -->
+        <div class="sec-hd"><div class="card-ttl">角色分工</div><div class="card-sub">点卡片切换身份</div></div>
+        <div class="roles" id="roles"></div>
+
+        <!-- 供应 -->
+        <div class="card">
+          <div class="card-hd"><div class="card-ttl">供应与加工</div><div class="card-sub">明细 ›</div></div>
+          <div class="sup" id="supply"></div>
+          <div class="divider"></div>
+          <div class="oo">
+            <div class="oo-i"><div class="oo-d" style="background:#1B5FBE"></div><div class="oo-k">本厂自加工</div><div class="oo-v num">26 件 · 39%</div></div>
+            <div class="oo-i"><div class="oo-d" style="background:#D89A34"></div><div class="oo-k">外发加工</div><div class="oo-v num">39 件 · 39%</div></div>
+          </div>
+        </div>
+
+        <!-- 七道工序 -->
+        <div class="card">
+          <div class="card-hd"><div class="card-ttl">零件七道工序</div><div class="card-sub">左→右 · 柱高为完成率 %</div></div>
+          <div class="prail" id="procs"></div>
+          <div class="divider"></div>
+          <div class="prail-note">每道工序单独标承接方：本厂 26 件走本厂机加，外发 39 件在供应商处</div>
+        </div>
+
+        <!-- 在制模具 -->
+        <div class="sec-hd"><div class="card-ttl">在制模具</div><div class="card-sub">全部 15 套 ›</div></div>
+        <div id="molds"></div>
+
+        <!-- 告警 -->
+        <div class="card">
+          <div class="card-hd"><div class="card-ttl">需要盯的事</div><div class="card-sub">自动巡检</div></div>
+          <div id="alerts"></div>
+        </div>
+
+        <div class="foot">基线：6 个产品编号 · 15 套模 · 65 件零件 · 7 人协同</div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="feat" id="feat">
+  <div class="feat-hd">
+    <h2>一个工具，管住全流程</h2>
+    <p>从建档到试模交付，六段主流程、四类角色、七道工序都在一张看板上。</p>
+  </div>
+  <div class="feat-grid">
+    <div class="feat-card">
+      <div class="feat-ic" style="background:var(--pri-soft);color:var(--pri)">流</div>
+      <h3>六段主流程</h3>
+      <p>建档开工 → 设计图纸 → 报价定外发 → 加工执行 → 钳工装配 → 试模交付，每段绑定主责角色，按顺序推进。</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-ic" style="background:var(--ok-soft);color:var(--ok)">职</div>
+      <h3>角色权限隔离</h3>
+      <p>主管建号、设计判定承接、采购与文员登记外发、钳工更新工序——各改各的，越权自动拦截并留流水。</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-ic" style="background:var(--wn-soft);color:var(--wn)">工</div>
+      <h3>七道工序看板</h3>
+      <p>钻孔 · 车床 · CNC · 铜公放电 · 慢走丝 · 快走丝 · 钳工装配，每道工序单独标注本厂或外发承接方。</p>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="footer-in">
+    <div class="footer-logo">
+      <img src="assets/logo-full.png" alt="松宝工模部" />
+      <div>
+        <div style="font-weight:700;font-size:15px">松宝工模部</div>
+        <div style="font-size:12px;color:#9AA0A8">SUNG POWER TOOLING</div>
+      </div>
+    </div>
+    <div class="footer-txt">
+      模号进度协同 · 网页演示版<br />
+      © 2026 松宝工模部
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  /* 与小程序工作台一致的基线数据 */
+  var ROLES = [
+    { id:'tang',  name:'唐明姚', role:'模具主管', color:'#1B5FBE', todo:15, done:15, over:0, rate:50, scope:'建号 · 加工进度 · 标注承接方' },
+    { id:'zhang', name:'张福辉', role:'设计组长', color:'#6E56CF', todo:1,  done:36, over:1, rate:97, scope:'设计确认 · 加工进度 · 承接方' },
+    { id:'zhangys', name:'张玉诗', role:'文员',     color:'#2C7F9E', todo:6,  done:9,  over:0, rate:60, scope:'录入零件 · 记录加工商 · 档案' },
+    { id:'zhou',  name:'周奇',   role:'钳工组长', color:'#C0562A', todo:74, done:41, over:1, rate:36, scope:'零件加工步骤 · 流转 · 齐套' }
+  ];
+  var STAGES = [
+    { name:'建档开工', count:0,  st:'done' },
+    { name:'设计图纸', count:0,  st:'done' },
+    { name:'报价定外发', count:6, st:'doing' },
+    { name:'加工执行', count:6,  st:'doing' },
+    { name:'钳工装配', count:1,  st:'doing' },
+    { name:'试模交付', count:2,  st:'todo' }
+  ];
+  var PROCS = [
+    { short:'钻孔', pct:68, done:41, st:'' },
+    { short:'车床', pct:59, done:36, st:'' },
+    { short:'CNC',  pct:52, done:31, st:'' },
+    { short:'放电', pct:40, done:26, st:'' },
+    { short:'慢丝', pct:32, done:21, st:'blk' },
+    { short:'快丝', pct:23, done:15, st:'' },
+    { short:'装配', pct:18, done:11, st:'' }
+  ];
+  var MOLDS = [
+    { no:'SP26128', part:'上盖浴具', pct:92, st:'在制', cls:'st-run', meta:'DM1390 · 1×2 · 试模交付' },
+    { no:'SP26129', part:'上盖',     pct:91, st:'在制', cls:'st-run', meta:'DF288 · 1×8 · 钳工装配' },
+    { no:'SP26130', part:'密封盖',   pct:52, st:'阻塞', cls:'st-blk', meta:'DF288 · 1×8 · 卡在 行位·慢走丝' },
+    { no:'SP26131', part:'中束外壳', pct:52, st:'在制', cls:'st-run', meta:'DF288 · 1×8 · 加工执行' }
+  ];
+  var SUPPLY = [
+    { ic:'胚', cls:'ic-base', name:'模胚', main:'15 套', sub:'整体外发', pct:63, bar:'bar-fill' },
+    { ic:'热', cls:'ic-hr',   name:'热流道', main:'7 套', sub:'整体外发', pct:50, bar:'bar-fill' },
+    { ic:'件', cls:'ic-part', name:'零件', main:'65 件', sub:'39 件外发', pct:40, bar:'bar-fill' }
+  ];
+  var ALERTS = [
+    { color:'#D64545', t:'SP26135 热流道点位未确认', v:'整条热流道链挂起' },
+    { color:'#D64545', t:'SP26130 行位慢走丝外发未回厂', v:'后续工序挂起' },
+    { color:'#E9A23B', t:'张玉诗 · 采购报价', v:'12/01 进行中' },
+    { color:'#1B5FBE', t:'SP26128 T0 试模', v:'12/16 待开始' }
+  ];
+
+  /* 日期 */
+  var d = new Date();
+  var wd = ['日','一','二','三','四','五','六'][d.getDay()];
+  document.getElementById('todayTxt').textContent =
+    (d.getMonth()+1) + '月' + d.getDate() + '日 · 星期' + wd;
+
+  /* 六段流程 */
+  var rail = document.getElementById('rail'), rl = document.getElementById('rlabels');
+  STAGES.forEach(function (s, i) {
+    var seg = document.createElement('div'); seg.className = 'rseg';
+    if (i > 0) { var l = document.createElement('div'); l.className = 'rl-line rl-l'; seg.appendChild(l); }
+    if (i < STAGES.length-1) { var r = document.createElement('div'); r.className = 'rl-line rl-r'; seg.appendChild(r); }
+    var dot = document.createElement('div'); dot.className = 'rdot rdot-' + s.st; seg.appendChild(dot);
+    rail.appendChild(seg);
+    var lb = document.createElement('div'); lb.className = 'rl';
+    lb.innerHTML = '<div class="rl-nm">' + s.name + '</div><div class="rl-ct num">' + s.count + '</div>';
+    rl.appendChild(lb);
+  });
+
+  /* 角色卡片 */
+  var rolesEl = document.getElementById('roles');
+  var current = ROLES[1]; // 默认 张福辉（与小程序一致）
+  function renderRoles() {
+    rolesEl.innerHTML = '';
+    ROLES.forEach(function (r) {
+      var c = document.createElement('div');
+      c.className = 'role' + (r.id === current.id ? ' role-on' : '');
+      c.innerHTML =
+        '<div class="role-hd">' +
+          '<div class="role-av" style="background:' + r.color + '">' + r.name.slice(0,1) + '</div>' +
+          '<div class="grow" style="margin-left:7px">' +
+            '<div class="role-nm">' + r.role + '</div><div class="role-n2">' + r.name + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="role-ft">' +
+          '<div class="role-ct num ' + (r.todo>0?'':'') + '">' + r.todo + '</div><div class="role-cl">待办</div>' +
+          (r.over>0 ? '<div class="role-ov num">' + r.over + ' 逾期</div>' : '') +
+        '</div>' +
+        '<div class="role-sc">' + r.scope + '</div>';
+      c.onclick = function () { switchRole(r); };
+      rolesEl.appendChild(c);
+    });
+  }
+  function switchRole(r) {
+    current = r;
+    renderRoles();
+    document.getElementById('idpAv').textContent = r.name.slice(0,1);
+    document.getElementById('idpAv').style.background = r.color;
+    document.getElementById('idpN').textContent = r.name;
+    document.getElementById('idpR').textContent = r.role;
+    document.getElementById('myTitle').textContent = '我的本职 · ' + r.role;
+    document.getElementById('mkTodo').textContent = r.todo;
+    document.getElementById('mkOver').textContent = r.over;
+    document.getElementById('mkDone').textContent = r.done;
+    document.getElementById('mkRate').textContent = r.rate + '%';
+  }
+  switchRole(current);
+
+  /* 七道工序 */
+  var procsEl = document.getElementById('procs');
+  PROCS.forEach(function (p) {
+    var c = document.createElement('div'); c.className = 'pr';
+    c.innerHTML =
+      '<div class="pr-pct num">' + p.pct + '</div>' +
+      '<div class="pr-bar"><div class="pr-fill ' + (p.st==='blk'?'pstep-blk':'') + '" style="height:' + p.pct + '%"></div></div>' +
+      '<div class="pr-nm">' + p.short + '</div>' +
+      '<div class="pr-n num">' + p.done + '/65</div>';
+    procsEl.appendChild(c);
+  });
+
+  /* 供应 */
+  var supEl = document.getElementById('supply');
+  SUPPLY.forEach(function (s) {
+    var c = document.createElement('div'); c.className = 'supi';
+    c.innerHTML =
+      '<div class="sup-ic ' + s.cls + '">' + s.ic + '</div>' +
+      '<div class="sup-nm">' + s.name + '</div>' +
+      '<div class="sup-vl num">' + s.main + '</div>' +
+      '<div class="sup-sb">' + s.sub + '</div>' +
+      '<div class="bar bar-sm"><div class="' + s.bar + '" style="width:' + s.pct + '%"></div></div>' +
+      '<div class="sup-pc num">' + s.pct + '%</div>';
+    supEl.appendChild(c);
+  });
+
+  /* 在制模具 */
+  var moldsEl = document.getElementById('molds');
+  MOLDS.forEach(function (m) {
+    var c = document.createElement('div'); c.className = 'mcard';
+    c.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between">' +
+        '<div><span class="mc-no mono">' + m.no + '</span><span class="mc-part">' + m.part + '</span></div>' +
+        '<div class="tag ' + m.cls + '">' + m.st + '</div>' +
+      '</div>' +
+      '<div class="mc-meta"><span>' + m.meta.split(' · ')[0] + ' · ' + m.meta.split(' · ')[1] + '</span><span>' + m.meta.split(' · ')[2] + '</span></div>' +
+      '<div class="bar" style="margin-top:7px"><div class="bar-fill ' + (m.st==='阻塞'?'bar-blk':'') + '" style="width:' + m.pct + '%"></div></div>' +
+      '<div style="display:flex;justify-content:space-between;margin-top:4px"><span class="tiny" style="font-size:10px;color:' + (m.st==='阻塞'?'#D64545':'#9AA0A8') + '">' + (m.st==='阻塞'?'卡在 行位·慢走丝': m.meta.split(' · ')[2]) + '</span><span class="mc-pct num">' + m.pct + '%</span></div>';
+    moldsEl.appendChild(c);
+  });
+
+  /* 告警 */
+  var alertsEl = document.getElementById('alerts');
+  ALERTS.forEach(function (a) {
+    var c = document.createElement('div'); c.className = 'al';
+    c.innerHTML = '<div class="al-d" style="background:' + a.color + '"></div><div class="al-t">' + a.t + '</div><div class="al-v">' + a.v + '</div>';
+    alertsEl.appendChild(c);
+  });
+})();
+</script>
+</body>
+</html>

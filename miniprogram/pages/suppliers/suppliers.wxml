@@ -1,0 +1,72 @@
+<view class="wrap">
+
+  <brand />
+
+  <view class="shd">
+    <view class="row-between">
+      <view>
+        <view class="h1">供应商名录</view>
+        <view class="muted">{{total}} 家 · 停用 {{off}} 家 · 录入时按类别下拉</view>
+      </view>
+      <view class="add-btn" bindtap="onToggleAdd">{{adding ? '收起' : '+ 新增'}}</view>
+    </view>
+    <view wx:if="{{permHint}}" class="phint">{{permHint}}维护</view>
+  </view>
+
+  <view class="card" wx:if="{{adding}}">
+    <view class="fr">
+      <view class="fl">名称<text class="req">*</text></view>
+      <input class="fi" placeholder="如 恒钢模胚" value="{{form.name}}" data-f="name" bindinput="onInput" />
+    </view>
+    <view class="fr">
+      <view class="fl">类别</view>
+      <picker mode="selector" range="{{catNames}}" value="{{catIdx}}" bindchange="onPickCat">
+        <view class="fi pick">{{catNames[catIdx]}}<text class="ar">›</text></view>
+      </picker>
+    </view>
+    <view class="fr">
+      <view class="fl">联系人</view>
+      <input class="fi" placeholder="选填" value="{{form.contact}}" data-f="contact" bindinput="onInput" />
+    </view>
+    <view class="fr">
+      <view class="fl">电话</view>
+      <input class="fi" placeholder="选填" value="{{form.phone}}" data-f="phone" bindinput="onInput" />
+    </view>
+    <view class="fr">
+      <view class="fl">交期天数</view>
+      <input class="fi" type="number" placeholder="如 25" value="{{form.lead}}" data-f="lead" bindinput="onInput" />
+    </view>
+    <view class="btn btn-pri" style="margin-top:20rpx" bindtap="onAdd">添加到名录</view>
+  </view>
+
+  <scroll-view class="chips" scroll-x="{{true}}" show-scrollbar="{{false}}">
+    <view class="chip {{filter==='all'?'chip-on':''}}" data-k="all" bindtap="onFilter">全部</view>
+    <view class="chip {{filter===item.code?'chip-on':''}}" wx:for="{{cats}}" wx:key="code"
+          data-k="{{item.code}}" bindtap="onFilter">{{item.name}}</view>
+  </scroll-view>
+
+  <view wx:if="{{groups.length===0}}" class="empty">该类别下还没有供应商</view>
+
+  <view class="card" wx:for="{{groups}}" wx:key="code" wx:for-item="g">
+    <view class="card-hd">
+      <view class="card-ttl">{{g.name}}</view>
+      <view class="card-sub">{{g.list.length}} 家</view>
+    </view>
+
+    <view class="srow" wx:for="{{g.list}}" wx:key="id">
+      <view class="grow">
+        <view class="row">
+          <text class="s-nm {{item.on?'':'is-off'}}">{{item.name}}</text>
+          <text class="tag {{item.stCls}}" wx:if="{{!item.on}}">已停用</text>
+        </view>
+        <view class="tiny">
+          {{item.contact ? item.contact : '未填联系人'}}{{item.phone ? ' · ' + item.phone : ''}}{{item.lead ? ' · 交期 ' + item.lead + ' 天' : ''}}
+        </view>
+      </view>
+      <view class="s-act" data-id="{{item.id}}" data-on="{{item.on}}" bindtap="onToggle">{{item.on ? '停用' : '启用'}}</view>
+    </view>
+  </view>
+
+  <view class="tips">停用后不再出现在录入下拉里，历史记录不受影响。</view>
+
+</view>

@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "外发分派",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

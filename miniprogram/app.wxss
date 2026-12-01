@@ -1,0 +1,321 @@
+/* 全局设计语言：浅灰底 + 白卡 + 单一主色 + 语义状态色
+ * 数字用等宽表格数字，状态色只表达四种含义，不放装饰色
+ */
+
+page {
+  background: #F4F5F7;
+  color: #171A1F;
+  font-size: 28rpx;
+  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  border-radius: 14rpx;
+}
+
+.wrap {
+  padding: 0 24rpx 56rpx;
+}
+
+/* ---------- 卡片 ---------- */
+
+.card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+  border: 1rpx solid #EAECEF;
+  box-shadow: 0 2rpx 8rpx rgba(23, 26, 31, 0.03);
+}
+
+.card-flat {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+}
+
+.card-ttl {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 0.2rpx;
+}
+
+.card-sub {
+  font-size: 22rpx;
+  color: #9AA0A8;
+}
+
+/* ---------- 文字 ---------- */
+
+.h1 {
+  font-size: 42rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
+}
+
+.h2 {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.h3 {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.muted {
+  color: #7A828C;
+  font-size: 23rpx;
+}
+
+.tiny {
+  color: #9AA0A8;
+  font-size: 21rpx;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+.mono {
+  font-family: Menlo, Consolas, monospace;
+  letter-spacing: 0.4rpx;
+}
+
+.c-pri {
+  color: #1B5FBE;
+}
+
+.c-ok {
+  color: #12966B;
+}
+
+.c-wn {
+  color: #B5731A;
+}
+
+.c-er {
+  color: #D64545;
+}
+
+/* 旧页面沿用的兼容色名 */
+.blue {
+  color: #1B5FBE;
+}
+
+.green {
+  color: #12966B;
+}
+
+.orange {
+  color: #B5731A;
+}
+
+.red {
+  color: #D64545;
+}
+
+/* ---------- 布局 ---------- */
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.row-top {
+  display: flex;
+  align-items: flex-start;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wrap-txt {
+  word-break: break-all;
+}
+
+.gap8 {
+  margin-left: 8rpx;
+}
+
+.gap12 {
+  margin-left: 12rpx;
+}
+
+.gap16 {
+  margin-left: 16rpx;
+}
+
+.divider {
+  height: 1rpx;
+  background: #EDEFF2;
+  margin: 20rpx 0;
+}
+
+/* ---------- 标签 ---------- */
+
+.tag {
+  display: inline-block;
+  font-size: 20rpx;
+  line-height: 30rpx;
+  padding: 0 10rpx;
+  border-radius: 6rpx;
+  white-space: nowrap;
+}
+
+.st-run {
+  background: #E8F0FB;
+  color: #1B5FBE;
+}
+
+.st-done {
+  background: #E4F4EC;
+  color: #12966B;
+}
+
+.st-wait {
+  background: #F1F3F5;
+  color: #8A9099;
+}
+
+.st-blk {
+  background: #FCEAEA;
+  color: #D64545;
+}
+
+.tag-own {
+  background: #E8F0FB;
+  color: #1B5FBE;
+}
+
+.tag-out {
+  background: #FDF1E3;
+  color: #B5731A;
+}
+
+.tag-gray {
+  background: #F1F3F5;
+  color: #8A9099;
+}
+
+/* ---------- 进度条 ---------- */
+
+.bar {
+  height: 10rpx;
+  background: #EEF0F3;
+  border-radius: 6rpx;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6rpx;
+  background: #1B5FBE;
+  transition: width 0.3s ease;
+}
+
+.bar-ok {
+  background: #12966B;
+}
+
+.bar-wn {
+  background: #D89A34;
+}
+
+.bar-blk {
+  background: #D64545;
+}
+
+.bar-sm {
+  height: 6rpx;
+}
+
+/* ---------- 圆点 ---------- */
+
+.dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: #D8DCE2;
+  flex: none;
+}
+
+.dot-doing {
+  background: #1B5FBE;
+  box-shadow: 0 0 0 6rpx rgba(27, 95, 190, 0.13);
+}
+
+.dot-done {
+  background: #12966B;
+}
+
+.dot-blk {
+  background: #D64545;
+  box-shadow: 0 0 0 6rpx rgba(214, 69, 69, 0.13);
+}
+
+/* ---------- 按钮 ---------- */
+
+.btn {
+  height: 72rpx;
+  line-height: 72rpx;
+  border-radius: 14rpx;
+  font-size: 26rpx;
+  text-align: center;
+  background: #F3F5F8;
+  color: #3A4048;
+}
+
+.btn-pri {
+  background: #1B5FBE;
+  color: #ffffff;
+}
+
+.btn-line {
+  background: #ffffff;
+  border: 1rpx solid #DDE1E6;
+  color: #3A4048;
+}
+
+.btn-sm {
+  height: 52rpx;
+  line-height: 52rpx;
+  padding: 0 20rpx;
+  border-radius: 10rpx;
+  font-size: 22rpx;
+  display: inline-block;
+}
+
+.empty {
+  padding: 48rpx 0;
+  text-align: center;
+  color: #9AA0A8;
+  font-size: 24rpx;
+}

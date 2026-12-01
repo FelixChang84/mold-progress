@@ -1,0 +1,108 @@
+/* 品牌条：白底标识牌 + 1px 竖线 + 部门名/英文名；右侧页面标签淡蓝底
+ * 留白规则：上 20rpx / 下 10rpx，左右跟随页面 24rpx 内边距，标识牌与文字间距 16rpx
+ */
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0 10rpx;
+  box-sizing: border-box;
+}
+
+.brand-main {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
+}
+
+/* 标识牌：44rpx 高的橙色方标放在 64rpx 高的白色圆角牌里，四周留 10rpx 呼吸
+ * 用白牌而不是直接抠图，是为了在浅灰底与深色抬头两种背景上都稳定
+ */
+.brand-tile {
+  width: 96rpx;
+  height: 64rpx;
+  border-radius: 12rpx;
+  background: #FFFFFF;
+  border: 1rpx solid #EAECEF;
+  box-shadow: 0 2rpx 6rpx rgba(23, 26, 31, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+}
+
+.brand-img {
+  width: 68rpx;
+  height: 42rpx;
+}
+
+.brand-line {
+  width: 1rpx;
+  height: 44rpx;
+  background: #E4E7EB;
+  margin: 0 16rpx;
+  flex: none;
+}
+
+.brand-txt {
+  min-width: 0;
+  flex: 1;
+}
+
+.brand-nm {
+  font-size: 29rpx;
+  font-weight: 700;
+  color: #171A1F;
+  letter-spacing: 1.5rpx;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-sb {
+  font-size: 17rpx;
+  color: #9AA0A8;
+  letter-spacing: 1.1rpx;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-tag {
+  flex: none;
+  margin-left: 16rpx;
+  font-size: 20rpx;
+  line-height: 1;
+  padding: 8rpx 12rpx;
+  border-radius: 6rpx;
+  color: #1B5FBE;
+  background: #E8F0FB;
+  white-space: nowrap;
+}
+
+/* 窄屏（320 ~ 360pt）：标识牌收 4rpx、字号降一档，保证两行字不换行 */
+@media (max-width: 360px) {
+  .brand-tile {
+    width: 88rpx;
+    height: 58rpx;
+  }
+
+  .brand-img {
+    width: 62rpx;
+    height: 38rpx;
+  }
+
+  .brand-nm {
+    font-size: 27rpx;
+  }
+
+  .brand-sb {
+    font-size: 16rpx;
+    letter-spacing: 0.6rpx;
+  }
+}

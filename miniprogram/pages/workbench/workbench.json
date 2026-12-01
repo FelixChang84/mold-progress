@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "工作台",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

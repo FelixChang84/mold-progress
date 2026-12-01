@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "供应商名录",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

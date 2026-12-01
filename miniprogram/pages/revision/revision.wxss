@@ -1,0 +1,85 @@
+.flabel {
+  font-size: 22rpx;
+  color: #8A9099;
+  margin-bottom: 10rpx;
+}
+
+.picked {
+  display: flex;
+  align-items: center;
+  background: #F7F9FB;
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+}
+
+.arr {
+  margin-left: auto;
+  color: #BFC4CC;
+  font-size: 30rpx;
+}
+
+.revbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 22rpx;
+  padding: 20rpx 0;
+  background: #F7F9FB;
+  border-radius: 14rpx;
+}
+
+.revcell {
+  text-align: center;
+  width: 180rpx;
+}
+
+.rv {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #9BA0A6;
+}
+
+.arrow {
+  color: #C3C7CD;
+  font-size: 30rpx;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12rpx;
+}
+
+.chip {
+  padding: 8rpx 20rpx;
+  border-radius: 28rpx;
+  background: #F3F5F8;
+  color: #5C6066;
+  font-size: 23rpx;
+  margin: 0 12rpx 12rpx 0;
+}
+
+.chip-on {
+  background: #1765AD;
+  color: #ffffff;
+}
+
+.ta {
+  width: 100%;
+  height: 140rpx;
+  background: #F7F9FB;
+  border-radius: 12rpx;
+  padding: 18rpx;
+  font-size: 25rpx;
+  box-sizing: border-box;
+}
+
+.warn {
+  margin-top: 14rpx;
+  background: #FBF2E1;
+  color: #8A5A12;
+  font-size: 21rpx;
+  line-height: 1.7;
+  border-radius: 10rpx;
+  padding: 14rpx 16rpx;
+}

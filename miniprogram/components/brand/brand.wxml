@@ -1,0 +1,13 @@
+<view class="brand">
+  <view class="brand-main">
+    <view class="brand-tile">
+      <image class="brand-img" src="/assets/logo-mark.png" mode="aspectFit" />
+    </view>
+    <view class="brand-line"></view>
+    <view class="brand-txt">
+      <view class="brand-nm">{{name}}</view>
+      <view class="brand-sb">{{sub}}</view>
+    </view>
+  </view>
+  <view class="brand-tag" wx:if="{{tag || roleTxt}}">{{tag || roleTxt}}</view>
+</view>

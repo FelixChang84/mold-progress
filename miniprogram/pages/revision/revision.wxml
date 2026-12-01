@@ -1,0 +1,59 @@
+<view class="wrap">
+
+  <brand />
+
+  <view style="margin-bottom:20rpx">
+    <view class="h1">修模次数录入</view>
+    <view class="muted">同模号二次修模，不改模号，追加一次修模记录</view>
+  </view>
+
+  <view class="card">
+    <view class="flabel">选择模号</view>
+    <picker range="{{moldNames}}" value="{{idx}}" bindchange="onPickMold">
+      <view class="picked">
+        <text class="mono blue" style="font-size:30rpx;font-weight:700">{{no}}</text>
+        <text class="tiny" style="margin-left:14rpx">{{group}}</text>
+        <text class="arr">›</text>
+      </view>
+    </picker>
+
+    <view class="revbox">
+      <view class="revcell">
+        <view class="rv">R{{rev}}</view>
+        <view class="tiny">当前轮次</view>
+      </view>
+      <view class="arrow">→</view>
+      <view class="revcell">
+        <view class="rv blue">R{{rev+1}}</view>
+        <view class="tiny">录入后</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="flabel">修模原因</view>
+    <view class="chips">
+      <view class="chip {{reason===item?'chip-on':''}}" wx:for="{{reasons}}" wx:key="*this"
+            data-v="{{item}}" bindtap="onReason">{{item}}</view>
+    </view>
+    <textarea class="ta" placeholder="补充说明：改了什么、谁提出的、涉及哪些零件" value="{{reason}}" bindinput="onInput" maxlength="200" />
+  </view>
+
+  <view class="card">
+    <view class="flabel">修模后的 T0（可不填）</view>
+    <picker mode="date" value="{{t0}}" bindchange="onT0">
+      <view class="picked">
+        <text class="{{t0?'':'tiny'}}" style="font-size:26rpx">{{t0Txt}}</text>
+        <text class="arr">›</text>
+      </view>
+    </picker>
+    <view class="warn">
+      填了 T0 会提示是否顺延整套模的计划节点。本演示版只记录新的 T0，不重排节点；
+      正式版走「修模计划」单独排期，不改原轮的节点日期。
+    </view>
+  </view>
+
+  <view class="btn btn-pri" bindtap="submit" style="margin-top:10rpx">确认录入 R{{rev+1}}</view>
+  <view class="btn btn-line" bindtap="back" style="margin-top:16rpx">返回</view>
+
+</view>

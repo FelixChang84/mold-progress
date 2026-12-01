@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "供应与外发",
+  "usingComponents": {
+    "brand": "/components/brand/brand"
+  }
+}

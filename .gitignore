@@ -1,0 +1,11 @@
+# WorkBuddy 会话与内部文件
+.workbuddy/
+*.genie
+.wbapp_*.genie
+
+# 依赖与临时
+node_modules/
+miniprogram_npm/
+*.log
+.DS_Store
+Thumbs.db
