@@ -112,15 +112,22 @@ Page({
     });
   },
 
+  /* 切换身份：与网页端一致，跳登录页验证本人密码后才生效 */
   onPick: function (e) {
     var i = Number(e.detail.value);
     var p = store.members()[i];
     if (!p) return;
-    var r = store.setUser(p.id);
-    if (r && r.ok === false) {
-      wx.showToast({ title: r.msg, icon: 'none', duration: 2400 });
-    }
-    this.refresh();
+    if (p.id === this.data.user.id) return;
+    wx.showModal({
+      title: '切换身份',
+      content: '切换到「' + p.name + '」需要输入本人的登录密码，与网页端规则一致。',
+      confirmText: '去验证',
+      cancelText: '取消',
+      success: function (res) {
+        if (!res.confirm) return;
+        wx.navigateTo({ url: '/pages/login/login?uid=' + encodeURIComponent(p.id) });
+      }
+    });
   },
 
   toggle: function () {

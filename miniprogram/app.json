@@ -13,7 +13,7 @@
     "pages/login/login"
   ],
   "window": {
-    "navigationBarTitleText": "松宝工模部",
+    "navigationBarTitleText": "松宝模具部",
     "navigationBarBackgroundColor": "#FFFFFF",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F4F5F7",

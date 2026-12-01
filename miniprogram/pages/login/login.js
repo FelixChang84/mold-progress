@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const store = require('../../utils/store.js');
 
 Page({
   data: {
@@ -13,7 +14,9 @@ Page({
     meTxt: ''
   },
 
-  onLoad: function () {
+  onLoad: function (options) {
+    // 从「切换身份」跳过来时带 uid，自动选中该成员，只需输密码
+    this.wantUid = (options && options.uid) || '';
     this.fillMe();
     this.loadRoster();
   },
@@ -33,11 +36,15 @@ Page({
       var names = list.map(function (x) {
         return x.name + '（' + api.groupText(x.grp) + '）';
       });
+      var idx = 0;
+      if (that.wantUid) {
+        list.forEach(function (x, i) { if (x.id === that.wantUid) idx = i; });
+      }
       that.setData({
         members: list,
         names: names,
-        idx: 0,
-        uid: list.length ? list[0].id : '',
+        idx: idx,
+        uid: list.length ? list[idx].id : '',
         err: list.length ? '' : '没有可用账号，请先让主管在网页端添加成员'
       });
     }, function (e) {
@@ -63,6 +70,9 @@ Page({
 
     that.setData({ busy: true, err: '' });
     api.login(that.data.uid, that.data.pwd).then(function (who) {
+      // 登录成功即把「正在看的人」切成登录人：两端都是"登录谁就是谁"，
+      // 避免出现"登录了 B、页面还显示 A 的待办"这种错位
+      store.setUser(who.uid);
       that.setData({ busy: false });
       wx.showToast({ title: '已登录：' + who.name, icon: 'none' });
       var pages = getCurrentPages();

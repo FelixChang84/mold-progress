@@ -23,9 +23,10 @@ button {
 
 .card {
   background: #ffffff;
-  border-radius: 24rpx;
-  padding: 28rpx;
-  margin-bottom: 20rpx;
+  /* 圆角 / 间距与网页端 .card（14px / 16px）保持一致：1px ≈ 2rpx */
+  border-radius: 28rpx;
+  padding: 30rpx;
+  margin-bottom: 28rpx;
   border: 1rpx solid #EAECEF;
   box-shadow: 0 2rpx 8rpx rgba(23, 26, 31, 0.03);
 }
@@ -183,10 +184,11 @@ button {
 
 .tag {
   display: inline-block;
-  font-size: 20rpx;
-  line-height: 30rpx;
-  padding: 0 10rpx;
-  border-radius: 6rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 2rpx 18rpx;
+  border-radius: 999rpx;   /* 胶囊形，与网页端 .tag 一致 */
   white-space: nowrap;
 }
 
@@ -284,9 +286,9 @@ button {
 /* ---------- 按钮 ---------- */
 
 .btn {
-  height: 72rpx;
-  line-height: 72rpx;
-  border-radius: 14rpx;
+  height: 76rpx;
+  line-height: 76rpx;
+  border-radius: 20rpx;
   font-size: 26rpx;
   text-align: center;
   background: #F3F5F8;
@@ -305,17 +307,77 @@ button {
 }
 
 .btn-sm {
-  height: 52rpx;
-  line-height: 52rpx;
-  padding: 0 20rpx;
-  border-radius: 10rpx;
-  font-size: 22rpx;
+  height: 60rpx;
+  line-height: 60rpx;
+  padding: 0 24rpx;
+  border-radius: 16rpx;
+  font-size: 23rpx;
   display: inline-block;
 }
 
 .empty {
-  padding: 48rpx 0;
+  padding: 64rpx 0;
   text-align: center;
   color: #9AA0A8;
+  font-size: 26rpx;
+}
+
+
+/* ---------- 两端共用的区块结构 ---------- */
+/* 章节头（网页端 .sec-hd 同款：左标题右说明） */
+.sec-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 12rpx 4rpx 14rpx;
+}
+
+/* 权限标签（网页端 .meta .chip 同款） */
+.chip {
+  display: inline-block;
+  font-size: 23rpx;
+  color: #3A4048;
+  background: #F1F3F5;
+  border: 1rpx solid #EAECEF;
+  border-radius: 999rpx;
+  padding: 6rpx 20rpx;
+  margin: 0 10rpx 10rpx 0;
+}
+
+.chip-on {
+  color: #12966B;
+  background: #E4F4EC;
+  border-color: transparent;
+}
+
+/* 表单校验失败提示（网页端 .form-err 同款） */
+.form-err {
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #FCEAEA;
+  color: #D64545;
   font-size: 24rpx;
+  line-height: 1.6;
+}
+
+/* 危险操作提示块（网页端 .del-warn 同款） */
+.del-warn {
+  border-radius: 14rpx;
+  background: #FCEAEA;
+  padding: 20rpx 22rpx;
+  margin-bottom: 20rpx;
+}
+
+.del-warn-t {
+  color: #D64545;
+  font-weight: 700;
+  font-size: 26rpx;
+  margin-bottom: 6rpx;
+}
+
+.del-warn-d {
+  color: #3A4048;
+  font-size: 23rpx;
+  line-height: 1.6;
 }

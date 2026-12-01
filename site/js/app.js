@@ -69,9 +69,13 @@
     sheet.innerHTML = html;
     document.body.appendChild(mask);
     document.body.appendChild(sheet);
+    lockScroll();
+    var closed = false;
     function close() {
+      if (closed) return;
+      closed = true;
       mask.classList.remove('show'); sheet.classList.remove('show');
-      setTimeout(function () { mask.remove(); sheet.remove(); }, 220);
+      setTimeout(function () { mask.remove(); sheet.remove(); unlockScroll(); }, 220);
     }
     mask.onclick = close;
     sheet.querySelectorAll('[data-cancel]').forEach(function (b) { b.onclick = close; });
@@ -89,6 +93,22 @@
     openSheet(title, options);
   }
 
+  /* ================= 滚动锁：弹层打开时不带动背景（移动端回弹/抖动的主要来源） ================= */
+  var lockN = 0, lockY = 0;
+  function lockScroll() {
+    if (lockN++ > 0) return;                 // 多层弹层叠加时只锁一次
+    lockY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    document.body.style.top = (-lockY) + 'px';
+    document.body.classList.add('noscroll');
+  }
+  function unlockScroll() {
+    if (lockN === 0) return;
+    if (--lockN > 0) return;
+    document.body.classList.remove('noscroll');
+    document.body.style.top = '';
+    window.scrollTo(0, lockY);
+  }
+
   /* ================= 弹层：modal（表单） ================= */
   function openModal(opt) {
     var mask = document.createElement('div');
@@ -104,9 +124,13 @@
         : '');
     document.body.appendChild(mask);
     document.body.appendChild(modal);
+    lockScroll();
+    var closed = false;
     function close() {
+      if (closed) return;
+      closed = true;
       mask.classList.remove('show'); modal.classList.remove('show');
-      setTimeout(function () { mask.remove(); modal.remove(); }, 200);
+      setTimeout(function () { mask.remove(); modal.remove(); unlockScroll(); }, 200);
     }
     mask.onclick = function () { if (opt.maskClose !== false) close(); };
     var x = modal.querySelector('[data-x]'); if (x) x.onclick = close;
@@ -145,6 +169,7 @@
     $('topbar').style.display = 'none';
     $('view').style.display = 'none';
     $('foot').style.display = 'none';
+    if ($('tabbar')) $('tabbar').hidden = true;
     renderGate();
     // 从工作台点品牌进来的，给一条"返回"的退路，不必重输密码
     var back = $('gateBack');
@@ -157,6 +182,7 @@
     $('topbar').style.display = '';
     $('view').style.display = '';
     $('foot').style.display = '';
+    if ($('tabbar')) $('tabbar').hidden = false;
     render();
     window.scrollTo(0, 0);
   }
@@ -352,6 +378,13 @@
     document.querySelectorAll('.tab').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-view') === (cur.view === 'detail' ? 'molds' : cur.view));
     });
+    // 底部标签栏与顶栏共用同一状态，详情页归属「模具」
+    var tbView = (cur.view === 'detail' ? 'molds' : cur.view);
+    document.querySelectorAll('#tabbar .tb').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-view') === tbView);
+    });
+    var tc = $('tbCnt');
+    if (tc) tc.textContent = store.listMolds().length;
   }
 
   /* ================= 视图：工作台 ================= */
@@ -360,7 +393,15 @@
     var ov = store.overview();
     var my = store.myStat(user.id);
     var nodes = store.myNodes(user.id, true);
+    var ci = store.cloudInfo();
     var h = '';
+
+    // 云端状态条（手机端可见，替代顶栏 pill，与小程序工作台首条一致）
+    var cbOn = ci.status === 'on', cbErr = ci.status === 'error';
+    h += '<div class="cloudbar' + (cbOn ? ' on' : (cbErr ? ' err' : '')) + '" data-action="cloud">' +
+      '<span class="cloud-dot"></span>' +
+      '<span class="grow">' + esc(cbOn ? ('已同步云端' + (ci.at ? ' · ' + ci.at : '')) : (ci.statusText || '本机存档')) + '</span>' +
+      '<span class="cb-go">' + (cbOn ? '刷新' : '重试') + ' ›</span></div>';
 
     // Hero
     h += '<div class="hero">';
@@ -372,13 +413,19 @@
     h += '</div>';
     h += '<div class="quick">';
     h += '<div class="qk" data-action="create">＋ 新建模号</div>';
-    h += '<div class="qk" data-action="go" data-view="molds">查看模具</div>';
+    h += '<div class="qk" data-action="go" data-view="molds">模具列表</div>';
     h += '<div class="qk" data-action="go" data-view="supply">供应明细</div>';
     h += '<div class="qk" data-action="go" data-view="mine">协作成员</div>';
     h += '</div></div>';
 
     // 我的本职
-    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">我的本职 · ' + esc(user.groupName || user.role || '') + '</div><div class="card-sub">待办 ' + my.todo + ' · 逾期 ' + my.over + ' · 完成率 ' + my.ontime + '%</div></div><div class="card-bd">';
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">我的本职 · ' + esc(user.groupName || user.role || '') + '</div><div class="card-sub">共 ' + (my.todo + my.done) + ' 个节点</div></div><div class="card-bd">';
+    h += '<div class="my-k">' +
+      '<div class="mk"><div class="mk-v num c-pri">' + my.todo + '</div><div class="mk-l">待完成</div></div>' +
+      '<div class="mk"><div class="mk-v num c-er">' + my.over + '</div><div class="mk-l">逾期</div></div>' +
+      '<div class="mk"><div class="mk-v num c-ok">' + my.done + '</div><div class="mk-l">已完成</div></div>' +
+      '<div class="mk"><div class="mk-v num">' + my.ontime + '%</div><div class="mk-l">完成率</div></div>' +
+      '</div>';
     if (!nodes.length) {
       h += '<div class="empty">当前身份没有待办事项</div>';
     } else {
@@ -643,7 +690,7 @@
     else {
       h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>规格</th><th>供应商</th><th>状态</th><th>预计回厂</th></tr></thead><tbody>';
       sp.base.forEach(function (b) {
-        h += '<tr><td class="mono" style="font-weight:700">' + esc(b.no) + '</td><td>' + esc(b.part) + '</td><td>' + esc(b.spec) + '</td><td>' + esc(b.sup) + '</td><td><span class="tag ' + (b.st === 'done' ? 'st-done' : (b.overdue ? 'st-blk' : 'st-run')) + '">' + esc(b.stText) + '</span></td><td>' + esc(b.etaTxt) + '</td></tr>';
+        h += '<tr><td data-th="模号" class="mono" style="font-weight:700">' + esc(b.no) + '</td><td data-th="部件">' + esc(b.part) + '</td><td data-th="规格">' + esc(b.spec) + '</td><td data-th="供应商">' + esc(b.sup) + '</td><td data-th="状态"><span class="tag ' + (b.st === 'done' ? 'st-done' : (b.overdue ? 'st-blk' : 'st-run')) + '">' + esc(b.stText) + '</span></td><td data-th="预计回厂">' + esc(b.etaTxt) + '</td></tr>';
       });
       h += '</tbody></table></div>';
     }
@@ -655,7 +702,7 @@
     else {
       h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>供应商</th><th>状态</th><th>预计到货</th></tr></thead><tbody>';
       sp.hr.forEach(function (x) {
-        h += '<tr><td class="mono" style="font-weight:700">' + esc(x.no) + '</td><td>' + esc(x.part) + '</td><td>' + esc(x.sup) + '</td><td><span class="tag ' + (x.st === 'done' ? 'st-done' : (x.overdue ? 'st-blk' : 'st-run')) + '">' + esc(x.stText) + '</span></td><td>' + esc(x.etaTxt) + '</td></tr>';
+        h += '<tr><td data-th="模号" class="mono" style="font-weight:700">' + esc(x.no) + '</td><td data-th="部件">' + esc(x.part) + '</td><td data-th="供应商">' + esc(x.sup) + '</td><td data-th="状态"><span class="tag ' + (x.st === 'done' ? 'st-done' : (x.overdue ? 'st-blk' : 'st-run')) + '">' + esc(x.stText) + '</span></td><td data-th="预计到货">' + esc(x.etaTxt) + '</td></tr>';
       });
       h += '</tbody></table></div>';
     }
@@ -667,7 +714,7 @@
     else {
       h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>模号</th><th>零件</th><th>承接</th><th>进度</th><th>完成</th></tr></thead><tbody>';
       sp.parts.forEach(function (p) {
-        h += '<tr><td class="mono" style="font-weight:700">' + esc(p.no) + '</td><td>' + esc(p.partName) + '</td><td><span class="tag ' + (p.mode === 'out' ? 'st-wn' : 'st-run') + '">' + esc(p.modeText) + '</span></td><td><div class="bar" style="width:120px"><div class="bar-fill" style="width:' + p.pct + '%"></div></div></td><td class="num">' + p.pct + '%</td></tr>';
+        h += '<tr><td data-th="模号" class="mono" style="font-weight:700">' + esc(p.no) + '</td><td data-th="零件">' + esc(p.partName) + '</td><td data-th="承接"><span class="tag ' + (p.mode === 'out' ? 'st-wn' : 'st-run') + '">' + esc(p.modeText) + '</span></td><td data-th="进度"><div class="bar" style="width:120px"><div class="bar-fill" style="width:' + p.pct + '%"></div></div></td><td data-th="完成" class="num">' + p.pct + '%</td></tr>';
       });
       h += '</tbody></table></div>';
     }
@@ -680,12 +727,12 @@
     sups.groups.forEach(function (g) {
       h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">' + esc(g.name) + '</div><div class="card-sub">' + g.list.length + ' 家</div></div><div class="card-bd"><div class="tbl-wrap"><table class="tbl tbl-sup"><thead><tr><th>名称</th><th>联系人 / 电话</th><th>邮件</th><th>地址</th><th>交期(天)</th><th>状态</th><th></th></tr></thead><tbody>';
       g.list.forEach(function (s) {
-        h += '<tr><td style="font-weight:600">' + esc(s.name) + '</td>';
-        h += '<td class="tiny">' + (s.contact ? esc(s.contact) : '<span class="mut">—</span>') + (s.phone ? '<div class="mono mut">' + esc(s.phone) + '</div>' : '') + '</td>';
-        h += '<td class="tiny mono">' + (s.email ? '<a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a>' : '<span class="mut">—</span>') + '</td>';
-        h += '<td class="tiny mut">' + (s.addr ? esc(s.addr) : '—') + '</td>';
-        h += '<td class="num">' + s.lead + '</td><td><span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span></td>';
-        h += '<td style="text-align:right;white-space:nowrap">' + (canSee('supplier')
+        h += '<tr><td data-th="名称" style="font-weight:600">' + esc(s.name) + '</td>';
+        h += '<td data-th="联系人" class="tiny">' + (s.contact ? esc(s.contact) : '<span class="mut">—</span>') + (s.phone ? '<div class="mono mut">' + esc(s.phone) + '</div>' : '') + '</td>';
+        h += '<td data-th="邮件" class="tiny mono">' + (s.email ? '<a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a>' : '<span class="mut">—</span>') + '</td>';
+        h += '<td data-th="地址" class="tiny mut">' + (s.addr ? esc(s.addr) : '—') + '</td>';
+        h += '<td data-th="交期(天)" class="num">' + s.lead + '</td><td data-th="状态"><span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span></td>';
+        h += '<td data-th="操作" style="text-align:right;white-space:nowrap">' + (canSee('supplier')
           ? '<button class="btn btn-line btn-sm" data-action="edit-supplier" data-id="' + esc(s.id) + '">编辑</button> ' +
             '<button class="btn btn-line btn-sm btn-del" data-action="del-supplier" data-id="' + esc(s.id) + '" data-name="' + esc(s.name) + '">删除</button>'
           : '') + '</td></tr>';
@@ -727,12 +774,12 @@
     h += '<button class="btn btn-pri btn-sm" data-action="add-member">＋ 添加成员</button>';
     h += '<button class="btn btn-line btn-sm" data-action="set-quota">调整名额</button>';
     h += '</div>';
-    h += '<table class="tbl"><thead><tr><th>成员</th><th>岗位</th><th>职责</th><th></th></tr></thead><tbody>';
+    h += '<table class="tbl"><thead><tr><th>成员</th><th>岗位</th><th>职责</th><th>操作</th></tr></thead><tbody>';
     members.forEach(function (m) {
-      h += '<tr><td><span style="display:flex;align-items:center;gap:8px"><span class="av" style="width:26px;height:26px;font-size:12px;background:' + m.color + '">' + esc(m.name.slice(0, 1)) + '</span><span style="font-weight:600">' + esc(m.name) + '</span>' + (m.id === user.id ? '<span class="tag st-run" style="font-size:10px">当前</span>' : '') + '</span></td>';
-      h += '<td>' + esc(m.groupName) + '</td><td class="tiny mut">' + esc(m.duty || '') + '</td>';
+      h += '<tr><td data-th="成员"><span style="display:flex;align-items:center;gap:8px"><span class="av" style="width:26px;height:26px;font-size:12px;background:' + m.color + '">' + esc(m.name.slice(0, 1)) + '</span><span style="font-weight:600">' + esc(m.name) + '</span>' + (m.id === user.id ? '<span class="tag st-run" style="font-size:10px">当前</span>' : '') + '</span></td>';
+      h += '<td data-th="岗位">' + esc(m.groupName) + '</td><td data-th="职责" class="tiny mut">' + esc(m.duty || '') + '</td>';
       var canManage = (user.group === 'manager' || user.group === 'design');   // 真正校验在服务端
-      h += '<td style="text-align:right;white-space:nowrap">' +
+      h += '<td data-th="操作" style="text-align:right;white-space:nowrap">' +
         (canManage && m.id !== user.id ? '<button class="btn btn-line btn-sm" data-action="reset-pwd" data-id="' + esc(m.id) + '" data-name="' + esc(m.name) + '">重置密码</button> ' : '') +
         (!m.builtin && m.id !== user.id ? '<button class="btn btn-danger btn-sm" data-action="rm-member" data-id="' + esc(m.id) + '">移除</button>' : '') +
         '</td></tr>';
@@ -1457,6 +1504,12 @@
   /* tab 切换 */
   document.getElementById('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('.tab');
+    if (b) go(b.getAttribute('data-view'));
+  });
+  /* 手机端底部标签栏 */
+  var tabbarEl = document.getElementById('tabbar');
+  if (tabbarEl) tabbarEl.addEventListener('click', function (e) {
+    var b = e.target.closest('.tb');
     if (b) go(b.getAttribute('data-view'));
   });
   document.getElementById('whoBox').addEventListener('click', openWho);

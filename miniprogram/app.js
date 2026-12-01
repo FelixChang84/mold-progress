@@ -2,7 +2,7 @@ const store = require('./utils/store.js');
 
 App({
   globalData: {
-    appName: '松宝工模部 · 模号进度',
+    appName: '松宝模具部 · 模号进度',
     authReady: null
   },
 

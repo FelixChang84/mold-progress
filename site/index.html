@@ -2,7 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- viewport-fit=cover：让 iPhone 刘海/底部横条区域交给 safe-area 处理，避免整页被顶起
+     interactive-widget=resizes-content：安卓软键盘弹出时重排内容区，不再整页位移 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+<meta name="theme-color" content="#F4F5F7" />
+<meta name="format-detection" content="telephone=no, email=no, address=no" />
 <title>松宝模具部 · 模号进度协同</title>
 <meta name="description" content="面向注塑模具部的模号全流程协同工具：主管建号、设计判定承接方式、采购与文员登记模胚与热流道外发、钳工按工序更新进度，自动汇总每套模具的完成率。" />
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
@@ -471,6 +475,172 @@ button { font-family: inherit; }
 }
 
 .gate-foot { text-align: center; font-size: 12px; color: var(--mut2); }
+
+/* =====================================================================
+   一、与小程序端对齐的基础量（圆角 / 间距 / 标签 / 按钮 / 指标条）
+   小程序 1px ≈ 2rpx，这里按 750rpx 设计稿等比换算，两端看起来是同一套皮肤
+   ===================================================================== */
+:root {
+  --r-card: 14px;      /* 卡片 */
+  --r-btn: 10px;       /* 按钮 */
+  --r-input: 9px;      /* 输入框 */
+  --r-tag: 999px;      /* 状态标签（两端统一为胶囊形） */
+  --sp: 16px;          /* 卡片纵间距 */
+}
+
+/* 我的本职：四宫格指标条（小程序 my-k 同款） */
+.my-k { display: grid; grid-template-columns: repeat(4, minmax(0, 118px)); gap: 8px; margin: -4px 0 14px; }
+.mk { min-width: 0; }
+.mk-v { font-size: 22px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; }
+.mk-l { font-size: 11px; color: var(--mut); margin-top: 4px; }
+
+/* 云端状态条（移动端替代顶栏 pill，与小程序工作台首条一致） */
+.cloudbar { display: none; }
+
+/* =====================================================================
+   二、移动端稳定性：消除横向抖动 / 橡皮筋回弹 / 视口缩放 / 固定层跳动
+   ===================================================================== */
+html {
+  -webkit-text-size-adjust: 100%;   /* 横竖屏切换不再二次放大字号 */
+  text-size-adjust: 100%;
+  overflow-x: clip;                 /* 越界元素直接裁掉，不产生横向滚动条（clip 不建滚动容器，sticky 仍生效） */
+  overscroll-behavior-x: none;      /* 横向到头不再整页回弹 */
+}
+body {
+  overflow-x: clip;
+  overscroll-behavior-y: none;      /* 去掉下拉刷新式的整页弹性回弹 */
+  min-height: 100vh;
+  min-height: 100dvh;                /* 地址栏收放时不会因 100vh 计算变化而跳动 */
+  width: 100%;
+}
+/* 弹层打开时锁住背景滚动：position:fixed + 负 top，避免背后内容跟着滑 */
+body.noscroll { position: fixed; left: 0; right: 0; width: 100%; overflow: hidden; }
+* { -webkit-tap-highlight-color: transparent; }   /* 去掉点击灰闪 */
+button, .tab, .qk, .mrow, .todo, .role, .node, .who, .cloud-pill, .back, .sheet-it { touch-action: manipulation; } /* 去掉双击缩放等待 */
+.tbl-wrap { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; } /* 表格横滑不带动整页 */
+.modal { max-height: 88vh; max-height: 88dvh; overscroll-behavior: contain; }
+.sheet { max-height: 78vh; max-height: 78dvh; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.sheet { transform: translate3d(0, 100%, 0); }
+.sheet.show { transform: translate3d(0, 0, 0); }
+.gate { min-height: 100vh; min-height: 100dvh; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+.who-select-menu { max-height: min(460px, calc(100vh - 320px)); max-height: min(460px, calc(100dvh - 320px)); }
+
+/* =====================================================================
+   三、手机端布局：底部标签栏（与小程序 tabBar 一一对应）
+   ===================================================================== */
+.tabbar { display: none; }
+
+@media (max-width: 720px) {
+  /* 顶栏：去掉毛玻璃（iOS 滚动时 backdrop-filter 反复重绘会抖），改纯白 */
+  .topbar { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .topbar-in { height: auto; flex-wrap: nowrap; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  .tabs { display: none; }              /* 让位给底部标签栏，避免两套导航并存 */
+  .cloud-pill { display: none; }        /* 状态改由工作台顶部状态条承载 */
+  .who { padding: 3px 4px 3px 3px; }
+  .who-nm { display: none; }            /* 只留头像，顶栏不再被姓名撑宽 */
+  .who-ar { display: none; }
+  .brand { padding: 0; margin-left: 0; }
+
+  /* 底部标签栏：4 项，文字 + 计数，安全区留白 */
+  .tabbar:not([hidden]) {
+    display: flex;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+    background: #fff; border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -1px 0 rgba(23,26,31,.02);
+  }
+  .tb {
+    flex: 1 1 0; min-width: 0; height: 50px;
+    display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px;
+    border: none; background: none; cursor: pointer;
+    font-size: 13px; color: var(--mut); font-weight: 500; position: relative;
+  }
+  .tb.on { color: var(--pri); font-weight: 700; }
+  .tb-cnt { font-size: 10px; background: var(--pri-soft); color: var(--pri); border-radius: 999px; padding: 0 5px; line-height: 14px; font-weight: 600; }
+  .tb.on .tb-cnt { background: var(--pri); color: #fff; }
+
+  /* 内容区给底部栏让位 */
+  #view.wrap { padding: 12px 12px calc(78px + env(safe-area-inset-bottom)); }
+  .foot { margin: 12px auto 0; padding: 0 12px calc(84px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
+
+  /* 输入框 16px：小于 16px 时 iOS 聚焦会自动放大视口，是最常见的“页面晃一下” */
+  .field input, .field select, .field textarea { font-size: 16px; height: 44px; }
+  .field textarea { height: auto; min-height: 76px; }
+
+  /* 卡片间距与内边距对齐小程序 */
+  .card-hd { padding: 15px 16px 0; flex-wrap: wrap; align-items: baseline; }
+  .card-hd .card-sub { max-width: 64%; }
+  .card-bd { padding: 14px 16px 16px; }
+  .card + .card { margin-top: var(--sp); }
+  .sec-hd { margin: 18px 2px 10px; }
+
+  /* 指标条铺满一行（桌面端限宽，避免四个数字被拉到 1200px 各处） */
+  .my-k { grid-template-columns: repeat(4, 1fr); }
+
+  /* 供应三类：小程序是三张并排的小卡（居中、无边框），这里保持一致 */
+  .sup { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .supi { border: none; padding: 0; text-align: center; }
+  .sup-ic { width: 31px; height: 31px; border-radius: 9px; font-size: 14px; margin: 0 auto 5px; }
+  .sup-nm { font-size: 11.5px; margin-top: 0; }
+  .sup-vl { font-size: 15px; margin-top: 2px; }
+  .sup-sb { font-size: 9.5px; margin-top: 1px; }
+  .sup-pc { font-size: 9.5px; }
+
+  /* 七道工序：小程序是 7 根柱子并排，不折行 */
+  .procs { grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .pr-pct { font-size: 12px; }
+  .pr-bar { height: 46px; border-radius: 6px; }
+  .pr-nm { font-size: 10.5px; }
+  .pr-n { font-size: 9.5px; }
+
+  /* 在制模具：两行式卡片（上行模号/部件，下行进度 + 状态），与小程序 mcard 对齐 */
+  .mrow { flex-wrap: wrap; gap: 6px 8px; padding: 12px 14px; align-items: center; }
+  .mrow .grow { flex: 1 1 100%; }
+  .mrow-bar { flex: 1 1 40px; width: auto; min-width: 0; }
+  .mrow-pct { width: auto; font-size: 13px; }
+  .mrow-tag { display: inline-flex; margin-left: auto; }
+
+  /* 云端状态条 */
+  .cloudbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 13px; border-radius: 12px; margin-bottom: 12px;
+    background: var(--wait-soft); color: var(--mut); font-size: 12.5px;
+  }
+  .cloudbar.on { background: var(--ok-soft); color: var(--ok); }
+  .cloudbar.err { background: var(--er-soft); color: var(--er); }
+  .cloudbar .cloud-dot { background: #C4C9D0; }
+  .cloudbar.on .cloud-dot { background: var(--ok); }
+  .cloudbar.err .cloud-dot { background: var(--er); }
+  .cloudbar .cb-go { flex: none; font-weight: 600; opacity: .85; }
+
+  /* 表格 → 卡片：窄屏不再横向滚动，彻底消除左右抖 */
+  .tbl-wrap { overflow: visible; }
+  .tbl { display: block; min-width: 0; }
+  .tbl thead { display: none; }
+  .tbl tbody { display: block; }
+  .tbl tr { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; background: #fff; }
+  .tbl tr:last-child { margin-bottom: 0; }
+  .tbl td {
+    display: flex; align-items: center; gap: 10px; justify-content: space-between;
+    border: none; border-bottom: 1px dashed var(--line-soft);
+    padding: 7px 0; font-size: 13px; text-align: right;
+  }
+  .tbl td:last-child { border-bottom: none; }
+  .tbl td::before { content: attr(data-th); flex: none; color: var(--mut); font-size: 12px; font-weight: 500; text-align: left; }
+  /* 第一列当卡片标题：加粗、不带字段名、与内容有一条分隔线 */
+  .tbl td:first-child { font-size: 14px; font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 2px; }
+  .tbl td:first-child::before { display: none; }
+  /* 操作列：字段名留在左侧，按钮在右侧成组排列 */
+  .tbl td:last-child { justify-content: flex-end; gap: 8px; }
+  .tbl td:last-child::before { margin-right: auto; }
+  .tbl td:not([data-th]) { justify-content: flex-end; }
+  .tbl-sup { min-width: 0; }
+  .tbl td .bar { width: 130px; }
+}
+
+/* 桌面端：底部标签栏不参与布局 */
+@media (min-width: 721px) { .tabbar { display: none; } }
 </style>
 </head>
 <body>
@@ -582,6 +752,14 @@ button { font-family: inherit; }
 <main class="wrap" id="view"></main>
 
 <div class="foot" id="foot"></div>
+
+<!-- 手机端主导航：与小程序 tabBar 同名同序（工作台 / 模具 / 供应 / 我的） -->
+<nav class="tabbar" id="tabbar" aria-label="主导航" hidden>
+  <button type="button" class="tb on" data-view="workbench">工作台</button>
+  <button type="button" class="tb" data-view="molds">模具<span class="tb-cnt" id="tbCnt">0</span></button>
+  <button type="button" class="tb" data-view="supply">供应</button>
+  <button type="button" class="tb" data-view="mine">我的</button>
+</nav>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

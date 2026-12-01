@@ -6,7 +6,7 @@
     <view class="me-av" style="background:{{user.color}}">{{user.initial}}</view>
     <view class="grow" style="margin-left:20rpx">
       <view class="me-n">{{user.name}}</view>
-      <view class="me-r">{{user.role}} · 点击右侧切换身份</view>
+      <view class="me-r">{{user.role}} · 切换身份需验证本人密码</view>
     </view>
     <picker range="{{peopleNames}}" value="{{idx}}" bindchange="onPick">
       <view class="me-sw">切换</view>
@@ -190,7 +190,7 @@
   <!-- 页脚品牌：完整组合标志，作为"这是谁家的系统"的落款 -->
   <view class="brandcard">
     <image class="bc-logo" src="/assets/logo-full.png" mode="widthFix" />
-    <view class="bc-nm">松宝工模部</view>
+    <view class="bc-nm">松宝模具部</view>
     <view class="bc-sb">SUNG POWER TOOLING · 模号进度协同 V1.0</view>
   </view>
 

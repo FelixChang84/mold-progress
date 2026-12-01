@@ -1,6 +1,6 @@
-/* 角色守卫：入口按职责开放，无权限时不硬拦，而是提示"这件事归谁"并允许一键切换
- * 演示环境里身份是切着看的，拦死会让人以为功能没做；
- * 真机上把「切换并继续」换成申请授权即可，判定逻辑不用改
+/* 角色守卫：入口按职责开放，无权限时不硬拦页面，但要提示"这件事归谁"。
+ * 与网页端保持同一套规则：这里不再提供"一键切换身份"，切换必须去登录页验证本人密码，
+ * 否则小程序会变成绕过密码的旁路（网页端点无权限只会提示归谁负责）。
  */
 
 var store = require('./store.js');
@@ -16,17 +16,15 @@ function guard(act, onOk) {
     onOk();
     return true;
   }
+  var me = store.getUser();
   var target = store.personName(r.ids[0]);
   wx.showModal({
-    title: '这项由' + r.text + '负责',
-    content: '「' + actText(act) + '」当前身份是' + store.getUser().name + '。切换为' + target + '继续操作？',
-    confirmText: '切换并继续',
-    cancelText: '取消',
+    title: '「' + actText(act) + '」由' + r.text + '负责',
+    content: '当前身份是' + me.name + '，没有这项权限。要以' + target + '的身份操作，请到登录页输入本人密码后进入。',
+    confirmText: '去登录',
+    cancelText: '知道了',
     success: function (res) {
-      if (!res.confirm) return;
-      store.setUser(r.ids[0]);
-      wx.showToast({ title: '已切换为' + target, icon: 'none' });
-      onOk();
+      if (res.confirm) wx.navigateTo({ url: '/pages/login/login' });
     }
   });
   return false;

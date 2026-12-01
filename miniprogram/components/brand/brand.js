@@ -12,7 +12,7 @@ Component({
   properties: {
     name: {
       type: String,
-      value: '松宝工模部'
+      value: '松宝模具部'
     },
     sub: {
       type: String,

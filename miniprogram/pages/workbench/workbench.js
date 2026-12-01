@@ -199,24 +199,34 @@ Page({
     });
   },
 
+  /* 切换身份：与网页端同一套规则——必须重新输入该账号的登录密码，
+   * 不再本地直接改身份，避免"看不出是谁在操作"和误用他人权限。 */
+  askSwitch: function (id, name) {
+    var cur = store.getUser();
+    if (!id || (cur && id === cur.id)) return;
+    wx.showModal({
+      title: '切换身份',
+      content: '切换到「' + (name || '该成员') + '」需要输入本人的登录密码，与网页端规则一致。',
+      confirmText: '去验证',
+      cancelText: '取消',
+      success: function (res) {
+        if (!res.confirm) return;
+        wx.navigateTo({ url: '/pages/login/login?uid=' + encodeURIComponent(id) });
+      }
+    });
+  },
+
   onPickUser: function (e) {
     var i = Number(e.detail.value);
-    var r = store.setUser(seed.PEOPLE[i].id);
-    this.refresh();
-    wx.showToast({
-      title: r && r.ok === false ? r.msg : '已切换为' + seed.PEOPLE[i].name,
-      icon: 'none'
-    });
+    var p = seed.PEOPLE[i];
+    if (!p) return;
+    this.askSwitch(p.id, p.name);
   },
 
   onRole: function (e) {
     var id = e.currentTarget.dataset.id;
-    var r = store.setUser(id);
-    this.refresh();
-    wx.showToast({
-      title: r && r.ok === false ? r.msg : '已切换为' + seed.PEOPLE_MAP[id].name,
-      icon: 'none'
-    });
+    var p = seed.PEOPLE_MAP[id] || {};
+    this.askSwitch(id, p.name);
   },
 
   /* 云服务：进入页面时校验登录态并拉取最新进度 */
