@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-01T08:56:13.231Z",
-  "updatedBy": "唐明姚",
-  "action": "update",
+  "updatedAt": "2026-12-01T08:56:20.148Z",
+  "updatedBy": "罗丽青",
+  "action": "delete",
   "target": "小程序测试-待删",
-  "count": 20,
+  "count": 19,
   "suppliers": [
     {
       "id": "sp-base",
@@ -245,19 +245,6 @@
       "short": "蚀纹",
       "cat": "etch",
       "catName": "蚀纹",
-      "contact": "",
-      "phone": "",
-      "email": "",
-      "addr": "",
-      "lead": 6,
-      "on": true
-    },
-    {
-      "id": "sp-mx4gpqo62sb",
-      "name": "小程序测试-待删",
-      "short": "小程序测",
-      "cat": "other",
-      "catName": "其他外协",
       "contact": "",
       "phone": "",
       "email": "",
