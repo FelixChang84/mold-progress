@@ -1,9 +1,9 @@
 {
-  "updatedAt": "2026-12-01T08:56:48.833Z",
-  "updatedBy": "罗丽青",
-  "action": "delete",
-  "target": "小程序测试-待删",
-  "count": 19,
+  "updatedAt": "2026-12-01T08:57:42.884Z",
+  "updatedBy": "唐明姚",
+  "action": "add",
+  "target": "模拟器测试-待删",
+  "count": 20,
   "suppliers": [
     {
       "id": "sp-base",
@@ -250,6 +250,19 @@
       "email": "",
       "addr": "",
       "lead": 6,
+      "on": true
+    },
+    {
+      "id": "sp-mx4grsjitj1",
+      "name": "模拟器测试-待删",
+      "short": "模拟器测",
+      "cat": "base",
+      "catName": "模胚",
+      "contact": "",
+      "phone": "",
+      "email": "",
+      "addr": "",
+      "lead": 4,
       "on": true
     }
   ]
