@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-01T08:48:21.348Z",
+  "updatedAt": "2026-12-01T08:48:28.645Z",
   "updatedBy": "唐明姚",
-  "action": "add",
+  "action": "update",
   "target": "DBG测试",
   "count": 20,
   "suppliers": [
@@ -262,7 +262,7 @@
       "phone": "",
       "email": "",
       "addr": "",
-      "lead": 2,
+      "lead": 5,
       "on": true
     }
   ]
