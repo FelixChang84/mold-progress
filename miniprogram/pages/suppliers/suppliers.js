@@ -9,7 +9,7 @@ Page({
     cats: [],
     filter: 'all',
     adding: false,
-    form: { name: '', contact: '', phone: '', lead: '7' },
+    form: { name: '', contact: '', phone: '', email: '', addr: '', lead: '7' },
     catIdx: 0,
     catNames: [],
     permHint: ''
@@ -64,6 +64,8 @@ Page({
         cat: that.data.cats[that.data.catIdx].code,
         contact: f.contact,
         phone: f.phone,
+        email: f.email,
+        addr: f.addr,
         lead: f.lead
       });
       if (!r.ok) {
@@ -72,7 +74,7 @@ Page({
       }
       that.setData({
         adding: false,
-        form: { name: '', contact: '', phone: '', lead: '7' }
+        form: { name: '', contact: '', phone: '', email: '', addr: '', lead: '7' }
       });
       that.refresh();
       wx.showToast({ title: '已添加', icon: 'success' });

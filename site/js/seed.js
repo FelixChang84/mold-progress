@@ -109,6 +109,7 @@ var CATS = [
   { code: 'steel', name: '钢材' },
   { code: 'std', name: '标准件' },
   { code: 'heat', name: '热处理' },
+  { code: 'drill', name: '钻孔' },
   { code: 'etch', name: '蚀纹' },
   { code: 'other', name: '其他外协' }
 ];
@@ -118,40 +119,43 @@ CATS.forEach(function (c) {
   CAT_NAME[c.code] = c.name;
 });
 
-/* 供应商名录：录入模胚 / 热流道 / 零件加工项时从这里下拉选择 */
+/* 供应商名录：录入模胚 / 热流道 / 零件加工项时从这里下拉选择
+ * email / addr 为后加字段，老数据没有时按空串处理
+ */
 var SUPPLIER_LIST = [
-  { id: 'sp-base', name: '恒钢模胚', short: '恒钢', cat: 'base', contact: '李伟', phone: '139-2281-6602', lead: 25, on: true },
-  { id: 'sp-base2', name: '德胜模胚', short: '德胜', cat: 'base', contact: '黄志强', phone: '137-5560-1188', lead: 20, on: true },
-  { id: 'sp-hr', name: '精达热流道', short: '精达', cat: 'hr', contact: '陈工', phone: '136-0298-4471', lead: 22, on: true },
-  { id: 'sp-hr2', name: '华威热流道', short: '华威', cat: 'hr', contact: '刘敏', phone: '135-8821-3096', lead: 28, on: true },
-  { id: 'sp-ds', name: '精工模具设计', short: '精工', cat: 'design', contact: '蔡志远', phone: '138-7741-2205', lead: 12, on: true },
-  { id: 'sp-ds2', name: '优模设计工作室', short: '优模', cat: 'design', contact: '许静', phone: '136-2205-8843', lead: 15, on: true },
-  { id: 'sp-wire', name: '华鑫线割', short: '华鑫', cat: 'wire', contact: '吴国平', phone: '138-6603-2210', lead: 3, on: true },
-  { id: 'sp-wire2', name: '金诚慢走丝', short: '金诚', cat: 'wire', contact: '郑海', phone: '139-2244-7781', lead: 4, on: true },
-  { id: 'sp-cnc', name: '联发精雕', short: '联发', cat: 'cnc', contact: '方明', phone: '137-1190-5566', lead: 5, on: true },
-  { id: 'sp-cnc2', name: '宏泰数控', short: '宏泰', cat: 'cnc', contact: '罗建军', phone: '136-7742-9903', lead: 6, on: true },
-  { id: 'sp-cnc3', name: '恒信放电', short: '恒信', cat: 'cnc', contact: '谢文斌', phone: '135-3368-4412', lead: 4, on: true },
-  { id: 'sp-mold', name: '东南模具', short: '东南', cat: 'mold', contact: '林建华', phone: '139-0281-7735', lead: 45, on: true },
-  { id: 'sp-mold2', name: '永泰模具', short: '永泰', cat: 'mold', contact: '梁伟成', phone: '138-4472-6619', lead: 50, on: true },
-  { id: 'sp-steel', name: '新日钢材', short: '新日', cat: 'steel', contact: '何建', phone: '137-6690-2284', lead: 7, on: true },
-  { id: 'sp-steel2', name: '宝钢特钢经销', short: '宝钢', cat: 'steel', contact: '曾繁', phone: '136-5540-9928', lead: 10, on: true },
-  { id: 'sp-std', name: '龙记标准件', short: '龙记', cat: 'std', contact: '邓小刚', phone: '135-2210-6673', lead: 5, on: true },
-  { id: 'sp-heat', name: '中热处理', short: '中热', cat: 'heat', contact: '冯启明', phone: '138-9931-4407', lead: 4, on: true },
-  { id: 'sp-etch', name: '雅光蚀纹', short: '雅光', cat: 'etch', contact: '苏敏', phone: '137-3308-5512', lead: 6, on: true }
+  { id: 'sp-base', name: '金锐模胚', short: '金锐', cat: 'base', contact: '', phone: '', email: '3770636941@qq.com', addr: '', lead: 25, on: true },
+  { id: 'sp-base2', name: '欧佑模架', short: '欧佑', cat: 'base', contact: '', phone: '', email: 'zsg111@dgoymp.com', addr: '', lead: 20, on: true },
+  { id: 'sp-hr', name: '金鸿热流道', short: '金鸿', cat: 'hr', contact: '', phone: '', email: 'jinhonghr168@163.com', addr: '', lead: 22, on: true },
+  { id: 'sp-ds', name: '戴祖迪', short: '戴祖迪', cat: 'design', contact: '', phone: '', email: '', addr: '', lead: 12, on: true },
+  { id: 'sp-ds2', name: '王永生', short: '王永生', cat: 'design', contact: '', phone: '', email: '', addr: '', lead: 15, on: true },
+  { id: 'sp-wire', name: '天贤精密组件', short: '天贤', cat: 'wire', contact: '', phone: '', email: 'zh6868qi@126.com', addr: '', lead: 3, on: true },
+  { id: 'sp-wire2', name: '铭捷慢走丝', short: '铭捷', cat: 'wire', contact: '', phone: '', email: '1771167388@qq.com', addr: '', lead: 4, on: true },
+  { id: 'sp-wire3', name: '松宝线割', short: '松宝', cat: 'wire', contact: '', phone: '', email: 'tengfei16888@163.com', addr: '', lead: 3, on: true },
+  { id: 'sp-cnc', name: '新铭杰', short: '新铭杰', cat: 'cnc', contact: '', phone: '', email: 'mingyuejm@126.com', addr: '', lead: 5, on: true },
+  { id: 'sp-cnc2', name: '铭富新', short: '铭富新', cat: 'cnc', contact: '', phone: '', email: 'mfh81111930@126.com', addr: '', lead: 6, on: true },
+  { id: 'sp-cnc3', name: '天贤精密组件', short: '天贤', cat: 'cnc', contact: '', phone: '', email: 'zh6868qi@126.com', addr: '', lead: 4, on: true },
+  { id: 'sp-mold', name: '新铭杰', short: '新铭杰', cat: 'mold', contact: '', phone: '', email: 'mingyuejm@126.com', addr: '', lead: 45, on: true },
+  { id: 'sp-mold2', name: '铭富新', short: '铭富新', cat: 'mold', contact: '', phone: '', email: 'mfh81111930@126.com', addr: '', lead: 50, on: true },
+  { id: 'sp-mold3', name: '天贤精密组件', short: '天贤', cat: 'mold', contact: '', phone: '', email: 'zh6868qi@126.com', addr: '', lead: 40, on: true },
+  { id: 'sp-steel', name: '富兴', short: '富兴', cat: 'steel', contact: '', phone: '', email: '', addr: '', lead: 7, on: true },
+  { id: 'sp-std', name: '燕秀', short: '燕秀', cat: 'std', contact: '', phone: '', email: '', addr: '', lead: 5, on: true },
+  { id: 'sp-heat', name: '富兴', short: '富兴', cat: 'heat', contact: '', phone: '', email: '', addr: '', lead: 4, on: true },
+  { id: 'sp-drill', name: '腾鑫深孔钻', short: '腾鑫', cat: 'drill', contact: '', phone: '', email: '', addr: '', lead: 3, on: true },
+  { id: 'sp-etch', name: '蚀纹', short: '蚀纹', cat: 'etch', contact: '', phone: '', email: '', addr: '', lead: 6, on: true }
 ];
 
 /* 常用供应商快捷引用（沿用原有字段名，页面不必改） */
 var SUPPLIERS = {
-  base: { id: 'sp-base', name: '恒钢模胚', short: '恒钢' },
-  hr: { id: 'sp-hr', name: '精达热流道', short: '精达' },
-  wire: { id: 'sp-wire', name: '华鑫线割', short: '华鑫' },
-  cnc: { id: 'sp-cnc', name: '联发精雕', short: '联发' },
-  mold: { id: 'sp-mold', name: '东南模具', short: '东南' }
+  base: { id: 'sp-base', name: '金锐模胚', short: '金锐' },
+  hr: { id: 'sp-hr', name: '金鸿热流道', short: '金鸿' },
+  wire: { id: 'sp-wire', name: '天贤精密组件', short: '天贤' },
+  cnc: { id: 'sp-cnc', name: '新铭杰', short: '新铭杰' },
+  mold: { id: 'sp-mold', name: '新铭杰', short: '新铭杰' }
 };
 
 /* 每道工序默认找哪类供应商（下拉时按此过滤，仍可手动改选其它类） */
 var PROC_SUP_CAT = {
-  Z1: ['cnc', 'other'],
+  Z1: ['drill', 'cnc', 'other'],
   Z2: ['cnc', 'other'],
   Z3: ['cnc'],
   Z4: ['cnc'],

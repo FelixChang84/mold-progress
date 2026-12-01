@@ -409,9 +409,13 @@ function hydrate(force) {
         var vmap = sm.applyAll(s, rows);
         // 云端 state.user 是"最后操作的人"，不能覆盖当前登录身份，否则权限就变了
         if (authUser && authUser.uid) s.user = authUser.uid;
+        // 云端存的还是老供应商名录时，在这里一并升级，并推回云端
+        var supChanged = s.supVer !== SUP_VER;
+        if (supChanged) migrateSups(s);
         cache = s;
         write(s);
         sm.setBaseline(s, vmap);
+        if (supChanged) scheduleFlush(s);
         setCloud({ status: 'on', text: '已与云端同步', at: u.now(), changed: 0 });
         return cloudInfo();
       });
@@ -487,6 +491,8 @@ function bootstrap() {
     write(s);
   }
   cache = s;
+  // 老数据里的供应商是演示名单，升级到当前默认名录（只换种子项，保留用户自建）
+  if (s.supVer !== SUP_VER) { migrateSups(s); write(s); }
   // 自建成员的岗位组存在本地，启动时重新注册进权限矩阵，否则重启后掉成"未分配"
   registerExtras(s);
   return s;
@@ -625,9 +631,37 @@ function initSuppliers() {
     return {
       id: s.id, name: s.name, short: s.short, cat: s.cat,
       catName: seed.CAT_NAME[s.cat] || '其他外协',
-      contact: s.contact, phone: s.phone, lead: s.lead, on: s.on !== false
+      contact: s.contact, phone: s.phone,
+      email: s.email || '', addr: s.addr || '',
+      lead: s.lead, on: s.on !== false
     };
   });
+}
+
+/* 供应商默认名录版本：升级时只替换种子项，用户自己加的一律保留 */
+var SUP_VER = 2;
+var SUP_SEED_IDS = {
+  'sp-base': 1, 'sp-base2': 1, 'sp-hr': 1, 'sp-hr2': 1,
+  'sp-ds': 1, 'sp-ds2': 1, 'sp-wire': 1, 'sp-wire2': 1, 'sp-wire3': 1,
+  'sp-cnc': 1, 'sp-cnc2': 1, 'sp-cnc3': 1,
+  'sp-mold': 1, 'sp-mold2': 1, 'sp-mold3': 1,
+  'sp-steel': 1, 'sp-steel2': 1, 'sp-std': 1, 'sp-heat': 1,
+  'sp-drill': 1, 'sp-etch': 1
+};
+
+/* 旧版本地/云端数据里的供应商名录是老的演示名单，
+ * 这里按版本号一次性换成新的默认名录；用户自建的（id 不在种子表里）原样保留。
+ * 幂等：supVer 已经是当前版本就直接返回，不会反复重置用户的停用/启用状态。
+ */
+function migrateSups(s) {
+  if (!s) return s;
+  if (s.supVer === SUP_VER) return s;
+  var keep = (s.sups || []).filter(function (x) {
+    return x && !SUP_SEED_IDS[x.id];
+  });
+  s.sups = initSuppliers().concat(keep);
+  s.supVer = SUP_VER;
+  return s;
 }
 
 /* 每套模的外发分派：base / hr 两类整体外发件的供应商 */
@@ -694,6 +728,7 @@ function initState() {
     ag: initAssign(seed.MOLDS), // 模胚 / 热流道供应商分派
     parts: {},      // 文员/采购手工补录的零件（按模号），基线零件仍由穴数推导
     sups: initSuppliers(),      // 供应商名录（可增改）
+    supVer: SUP_VER,            // 默认供应商名录版本，升级时用来判断是否需要替换
     rev: {},
     revs: [],
     logs: [],
@@ -1088,7 +1123,8 @@ function suppliers(cat) {
     if (!byCat[s.cat]) byCat[s.cat] = [];
     byCat[s.cat].push({
       id: s.id, name: s.name, short: s.short, cat: s.cat, catName: s.catName,
-      contact: s.contact, phone: s.phone, lead: s.lead,
+      contact: s.contact, phone: s.phone,
+      email: s.email || '', addr: s.addr || '', lead: s.lead,
       on: s.on, stText: s.on ? '合作中' : '已停用',
       stCls: s.on ? 'st-done' : 'st-wait'
     });
@@ -1125,6 +1161,8 @@ function addSupplier(o) {
     catName: seed.CAT_NAME[o.cat || 'other'] || '其他外协',
     contact: o.contact || '',
     phone: o.phone || '',
+    email: (o.email || '').trim(),
+    addr: (o.addr || '').trim(),
     lead: Number(o.lead) || 0,
     on: true
   });

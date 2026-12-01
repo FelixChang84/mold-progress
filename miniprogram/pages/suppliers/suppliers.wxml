@@ -33,6 +33,14 @@
       <input class="fi" placeholder="选填" value="{{form.phone}}" data-f="phone" bindinput="onInput" />
     </view>
     <view class="fr">
+      <view class="fl">邮件</view>
+      <input class="fi" type="text" placeholder="选填，如 name@example.com" value="{{form.email}}" data-f="email" bindinput="onInput" />
+    </view>
+    <view class="fr">
+      <view class="fl">地址</view>
+      <input class="fi" placeholder="选填" value="{{form.addr}}" data-f="addr" bindinput="onInput" />
+    </view>
+    <view class="fr">
       <view class="fl">交期天数</view>
       <input class="fi" type="number" placeholder="如 25" value="{{form.lead}}" data-f="lead" bindinput="onInput" />
     </view>
@@ -62,6 +70,8 @@
         <view class="tiny">
           {{item.contact ? item.contact : '未填联系人'}}{{item.phone ? ' · ' + item.phone : ''}}{{item.lead ? ' · 交期 ' + item.lead + ' 天' : ''}}
         </view>
+        <view class="tiny" wx:if="{{item.email}}">邮件 {{item.email}}</view>
+        <view class="tiny" wx:if="{{item.addr}}">地址 {{item.addr}}</view>
       </view>
       <view class="s-act" data-id="{{item.id}}" data-on="{{item.on}}" bindtap="onToggle">{{item.on ? '停用' : '启用'}}</view>
     </view>

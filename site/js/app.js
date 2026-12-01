@@ -631,11 +631,11 @@
     h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">模胚 · 整体外发</div><div class="card-sub">' + sp.sum.baseN + ' 单 · 在途 ' + sp.sum.baseRun + ' · 超期 ' + sp.sum.baseOver + '</div></div><div class="card-bd">';
     if (!sp.base.length) h += '<div class="empty">暂无模胚记录</div>';
     else {
-      h += '<table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>规格</th><th>供应商</th><th>状态</th><th>预计回厂</th></tr></thead><tbody>';
+      h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>规格</th><th>供应商</th><th>状态</th><th>预计回厂</th></tr></thead><tbody>';
       sp.base.forEach(function (b) {
         h += '<tr><td class="mono" style="font-weight:700">' + esc(b.no) + '</td><td>' + esc(b.part) + '</td><td>' + esc(b.spec) + '</td><td>' + esc(b.sup) + '</td><td><span class="tag ' + (b.st === 'done' ? 'st-done' : (b.overdue ? 'st-blk' : 'st-run')) + '">' + esc(b.stText) + '</span></td><td>' + esc(b.etaTxt) + '</td></tr>';
       });
-      h += '</tbody></table>';
+      h += '</tbody></table></div>';
     }
     h += '</div></div>';
 
@@ -643,11 +643,11 @@
     h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">热流道 · 整体外发</div><div class="card-sub">' + sp.sum.hrN + ' 单 · 在途 ' + sp.sum.hrRun + ' · 超期 ' + sp.sum.hrOver + '</div></div><div class="card-bd">';
     if (!sp.hr.length) h += '<div class="empty">暂无热流道记录</div>';
     else {
-      h += '<table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>供应商</th><th>状态</th><th>预计到货</th></tr></thead><tbody>';
+      h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>供应商</th><th>状态</th><th>预计到货</th></tr></thead><tbody>';
       sp.hr.forEach(function (x) {
         h += '<tr><td class="mono" style="font-weight:700">' + esc(x.no) + '</td><td>' + esc(x.part) + '</td><td>' + esc(x.sup) + '</td><td><span class="tag ' + (x.st === 'done' ? 'st-done' : (x.overdue ? 'st-blk' : 'st-run')) + '">' + esc(x.stText) + '</span></td><td>' + esc(x.etaTxt) + '</td></tr>';
       });
-      h += '</tbody></table>';
+      h += '</tbody></table></div>';
     }
     h += '</div></div>';
 
@@ -655,11 +655,11 @@
     h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">零件 · 七道工序</div><div class="card-sub">' + sp.sum.partN + ' 件 · 本厂 ' + sp.sum.ownN + ' · 外发 ' + sp.sum.outN + '</div></div><div class="card-bd">';
     if (!sp.parts.length) h += '<div class="empty">暂无零件记录</div>';
     else {
-      h += '<table class="tbl"><thead><tr><th>模号</th><th>零件</th><th>承接</th><th>进度</th><th>完成</th></tr></thead><tbody>';
+      h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>模号</th><th>零件</th><th>承接</th><th>进度</th><th>完成</th></tr></thead><tbody>';
       sp.parts.forEach(function (p) {
         h += '<tr><td class="mono" style="font-weight:700">' + esc(p.no) + '</td><td>' + esc(p.partName) + '</td><td><span class="tag ' + (p.mode === 'out' ? 'st-wn' : 'st-run') + '">' + esc(p.modeText) + '</span></td><td><div class="bar" style="width:120px"><div class="bar-fill" style="width:' + p.pct + '%"></div></div></td><td class="num">' + p.pct + '%</td></tr>';
       });
-      h += '</tbody></table>';
+      h += '</tbody></table></div>';
     }
     h += '</div></div>';
 
@@ -667,12 +667,16 @@
     var sups = store.suppliers();
     h += '<div class="sec-hd"><div class="card-ttl">供应商名录</div>' + (canSee('supplier') ? '<button class="btn btn-line btn-sm" data-action="add-supplier">＋ 新增供应商</button>' : '') + '</div>';
     sups.groups.forEach(function (g) {
-      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">' + esc(g.name) + '</div><div class="card-sub">' + g.list.length + ' 家</div></div><div class="card-bd"><table class="tbl"><thead><tr><th>名称</th><th>联系人</th><th>电话</th><th>交期(天)</th><th>状态</th><th></th></tr></thead><tbody>';
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">' + esc(g.name) + '</div><div class="card-sub">' + g.list.length + ' 家</div></div><div class="card-bd"><div class="tbl-wrap"><table class="tbl tbl-sup"><thead><tr><th>名称</th><th>联系人 / 电话</th><th>邮件</th><th>地址</th><th>交期(天)</th><th>状态</th><th></th></tr></thead><tbody>';
       g.list.forEach(function (s) {
-        h += '<tr><td style="font-weight:600">' + esc(s.name) + '</td><td>' + esc(s.contact) + '</td><td class="mono">' + esc(s.phone) + '</td><td class="num">' + s.lead + '</td><td><span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span></td>';
+        h += '<tr><td style="font-weight:600">' + esc(s.name) + '</td>';
+        h += '<td class="tiny">' + (s.contact ? esc(s.contact) : '<span class="mut">—</span>') + (s.phone ? '<div class="mono mut">' + esc(s.phone) + '</div>' : '') + '</td>';
+        h += '<td class="tiny mono">' + (s.email ? '<a href="mailto:' + esc(s.email) + '">' + esc(s.email) + '</a>' : '<span class="mut">—</span>') + '</td>';
+        h += '<td class="tiny mut">' + (s.addr ? esc(s.addr) : '—') + '</td>';
+        h += '<td class="num">' + s.lead + '</td><td><span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span></td>';
         h += '<td style="text-align:right">' + (canSee('supplier') ? '<button class="btn btn-line btn-sm" data-action="toggle-supplier" data-id="' + esc(s.id) + '">' + (s.on ? '停用' : '启用') + '</button>' : '') + '</td></tr>';
       });
-      h += '</tbody></table></div></div>';
+      h += '</tbody></table></div></div></div>';
     });
 
     return h;
@@ -1060,13 +1064,17 @@
     var body =
       '<div class="field"><label>供应商名称 *</label><input id="fName" /></div>' +
       '<div class="field-row"><div class="field"><label>类别</label><select id="fCat">' + cats.map(function (c) { return '<option value="' + c.code + '">' + c.name + '</option>'; }).join('') + '</select></div><div class="field"><label>交期(天)</label><input id="fLead" type="number" value="5" /></div></div>' +
-      '<div class="field-row"><div class="field"><label>联系人</label><input id="fContact" /></div><div class="field"><label>电话</label><input id="fPhone" /></div></div>';
+      '<div class="field-row"><div class="field"><label>联系人</label><input id="fContact" /></div><div class="field"><label>电话</label><input id="fPhone" /></div></div>' +
+      '<div class="field"><label>邮件</label><input id="fEmail" type="email" inputmode="email" autocomplete="off" placeholder="如 name@example.com" /></div>' +
+      '<div class="field"><label>地址</label><input id="fAddr" placeholder="选填，可填详细到门牌" /></div>';
     openModal({
       title: '新增供应商', body: body, okText: '添加',
       onOk: function (modal) {
         var name = modal.querySelector('#fName').value.trim();
         if (!name) { toast('请填写供应商名称', 'err'); return false; }
-        var r = store.addSupplier({ name: name, cat: modal.querySelector('#fCat').value, lead: modal.querySelector('#fLead').value, contact: modal.querySelector('#fContact').value, phone: modal.querySelector('#fPhone').value });
+        var email = modal.querySelector('#fEmail').value.trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('邮件格式不对', 'err'); return false; }
+        var r = store.addSupplier({ name: name, cat: modal.querySelector('#fCat').value, lead: modal.querySelector('#fLead').value, contact: modal.querySelector('#fContact').value, phone: modal.querySelector('#fPhone').value, email: email, addr: modal.querySelector('#fAddr').value });
         if (r && r.ok) { toast('已添加 ' + name); render(); }
         else { toast((r && r.msg) || '添加失败', 'err'); return false; }
       }

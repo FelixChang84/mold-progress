@@ -87,6 +87,7 @@
         { code: "steel", name: "\u94A2\u6750" },
         { code: "std", name: "\u6807\u51C6\u4EF6" },
         { code: "heat", name: "\u70ED\u5904\u7406" },
+        { code: "drill", name: "\u94BB\u5B54" },
         { code: "etch", name: "\u8680\u7EB9" },
         { code: "other", name: "\u5176\u4ED6\u5916\u534F" }
       ];
@@ -95,34 +96,35 @@
         CAT_NAME[c.code] = c.name;
       });
       var SUPPLIER_LIST = [
-        { id: "sp-base", name: "\u6052\u94A2\u6A21\u80DA", short: "\u6052\u94A2", cat: "base", contact: "\u674E\u4F1F", phone: "139-2281-6602", lead: 25, on: true },
-        { id: "sp-base2", name: "\u5FB7\u80DC\u6A21\u80DA", short: "\u5FB7\u80DC", cat: "base", contact: "\u9EC4\u5FD7\u5F3A", phone: "137-5560-1188", lead: 20, on: true },
-        { id: "sp-hr", name: "\u7CBE\u8FBE\u70ED\u6D41\u9053", short: "\u7CBE\u8FBE", cat: "hr", contact: "\u9648\u5DE5", phone: "136-0298-4471", lead: 22, on: true },
-        { id: "sp-hr2", name: "\u534E\u5A01\u70ED\u6D41\u9053", short: "\u534E\u5A01", cat: "hr", contact: "\u5218\u654F", phone: "135-8821-3096", lead: 28, on: true },
-        { id: "sp-ds", name: "\u7CBE\u5DE5\u6A21\u5177\u8BBE\u8BA1", short: "\u7CBE\u5DE5", cat: "design", contact: "\u8521\u5FD7\u8FDC", phone: "138-7741-2205", lead: 12, on: true },
-        { id: "sp-ds2", name: "\u4F18\u6A21\u8BBE\u8BA1\u5DE5\u4F5C\u5BA4", short: "\u4F18\u6A21", cat: "design", contact: "\u8BB8\u9759", phone: "136-2205-8843", lead: 15, on: true },
-        { id: "sp-wire", name: "\u534E\u946B\u7EBF\u5272", short: "\u534E\u946B", cat: "wire", contact: "\u5434\u56FD\u5E73", phone: "138-6603-2210", lead: 3, on: true },
-        { id: "sp-wire2", name: "\u91D1\u8BDA\u6162\u8D70\u4E1D", short: "\u91D1\u8BDA", cat: "wire", contact: "\u90D1\u6D77", phone: "139-2244-7781", lead: 4, on: true },
-        { id: "sp-cnc", name: "\u8054\u53D1\u7CBE\u96D5", short: "\u8054\u53D1", cat: "cnc", contact: "\u65B9\u660E", phone: "137-1190-5566", lead: 5, on: true },
-        { id: "sp-cnc2", name: "\u5B8F\u6CF0\u6570\u63A7", short: "\u5B8F\u6CF0", cat: "cnc", contact: "\u7F57\u5EFA\u519B", phone: "136-7742-9903", lead: 6, on: true },
-        { id: "sp-cnc3", name: "\u6052\u4FE1\u653E\u7535", short: "\u6052\u4FE1", cat: "cnc", contact: "\u8C22\u6587\u658C", phone: "135-3368-4412", lead: 4, on: true },
-        { id: "sp-mold", name: "\u4E1C\u5357\u6A21\u5177", short: "\u4E1C\u5357", cat: "mold", contact: "\u6797\u5EFA\u534E", phone: "139-0281-7735", lead: 45, on: true },
-        { id: "sp-mold2", name: "\u6C38\u6CF0\u6A21\u5177", short: "\u6C38\u6CF0", cat: "mold", contact: "\u6881\u4F1F\u6210", phone: "138-4472-6619", lead: 50, on: true },
-        { id: "sp-steel", name: "\u65B0\u65E5\u94A2\u6750", short: "\u65B0\u65E5", cat: "steel", contact: "\u4F55\u5EFA", phone: "137-6690-2284", lead: 7, on: true },
-        { id: "sp-steel2", name: "\u5B9D\u94A2\u7279\u94A2\u7ECF\u9500", short: "\u5B9D\u94A2", cat: "steel", contact: "\u66FE\u7E41", phone: "136-5540-9928", lead: 10, on: true },
-        { id: "sp-std", name: "\u9F99\u8BB0\u6807\u51C6\u4EF6", short: "\u9F99\u8BB0", cat: "std", contact: "\u9093\u5C0F\u521A", phone: "135-2210-6673", lead: 5, on: true },
-        { id: "sp-heat", name: "\u4E2D\u70ED\u5904\u7406", short: "\u4E2D\u70ED", cat: "heat", contact: "\u51AF\u542F\u660E", phone: "138-9931-4407", lead: 4, on: true },
-        { id: "sp-etch", name: "\u96C5\u5149\u8680\u7EB9", short: "\u96C5\u5149", cat: "etch", contact: "\u82CF\u654F", phone: "137-3308-5512", lead: 6, on: true }
+        { id: "sp-base", name: "\u91D1\u9510\u6A21\u80DA", short: "\u91D1\u9510", cat: "base", contact: "", phone: "", email: "3770636941@qq.com", addr: "", lead: 25, on: true },
+        { id: "sp-base2", name: "\u6B27\u4F51\u6A21\u67B6", short: "\u6B27\u4F51", cat: "base", contact: "", phone: "", email: "zsg111@dgoymp.com", addr: "", lead: 20, on: true },
+        { id: "sp-hr", name: "\u91D1\u9E3F\u70ED\u6D41\u9053", short: "\u91D1\u9E3F", cat: "hr", contact: "", phone: "", email: "jinhonghr168@163.com", addr: "", lead: 22, on: true },
+        { id: "sp-ds", name: "\u6234\u7956\u8FEA", short: "\u6234\u7956\u8FEA", cat: "design", contact: "", phone: "", email: "", addr: "", lead: 12, on: true },
+        { id: "sp-ds2", name: "\u738B\u6C38\u751F", short: "\u738B\u6C38\u751F", cat: "design", contact: "", phone: "", email: "", addr: "", lead: 15, on: true },
+        { id: "sp-wire", name: "\u5929\u8D24\u7CBE\u5BC6\u7EC4\u4EF6", short: "\u5929\u8D24", cat: "wire", contact: "", phone: "", email: "zh6868qi@126.com", addr: "", lead: 3, on: true },
+        { id: "sp-wire2", name: "\u94ED\u6377\u6162\u8D70\u4E1D", short: "\u94ED\u6377", cat: "wire", contact: "", phone: "", email: "1771167388@qq.com", addr: "", lead: 4, on: true },
+        { id: "sp-wire3", name: "\u677E\u5B9D\u7EBF\u5272", short: "\u677E\u5B9D", cat: "wire", contact: "", phone: "", email: "tengfei16888@163.com", addr: "", lead: 3, on: true },
+        { id: "sp-cnc", name: "\u65B0\u94ED\u6770", short: "\u65B0\u94ED\u6770", cat: "cnc", contact: "", phone: "", email: "mingyuejm@126.com", addr: "", lead: 5, on: true },
+        { id: "sp-cnc2", name: "\u94ED\u5BCC\u65B0", short: "\u94ED\u5BCC\u65B0", cat: "cnc", contact: "", phone: "", email: "mfh81111930@126.com", addr: "", lead: 6, on: true },
+        { id: "sp-cnc3", name: "\u5929\u8D24\u7CBE\u5BC6\u7EC4\u4EF6", short: "\u5929\u8D24", cat: "cnc", contact: "", phone: "", email: "zh6868qi@126.com", addr: "", lead: 4, on: true },
+        { id: "sp-mold", name: "\u65B0\u94ED\u6770", short: "\u65B0\u94ED\u6770", cat: "mold", contact: "", phone: "", email: "mingyuejm@126.com", addr: "", lead: 45, on: true },
+        { id: "sp-mold2", name: "\u94ED\u5BCC\u65B0", short: "\u94ED\u5BCC\u65B0", cat: "mold", contact: "", phone: "", email: "mfh81111930@126.com", addr: "", lead: 50, on: true },
+        { id: "sp-mold3", name: "\u5929\u8D24\u7CBE\u5BC6\u7EC4\u4EF6", short: "\u5929\u8D24", cat: "mold", contact: "", phone: "", email: "zh6868qi@126.com", addr: "", lead: 40, on: true },
+        { id: "sp-steel", name: "\u5BCC\u5174", short: "\u5BCC\u5174", cat: "steel", contact: "", phone: "", email: "", addr: "", lead: 7, on: true },
+        { id: "sp-std", name: "\u71D5\u79C0", short: "\u71D5\u79C0", cat: "std", contact: "", phone: "", email: "", addr: "", lead: 5, on: true },
+        { id: "sp-heat", name: "\u5BCC\u5174", short: "\u5BCC\u5174", cat: "heat", contact: "", phone: "", email: "", addr: "", lead: 4, on: true },
+        { id: "sp-drill", name: "\u817E\u946B\u6DF1\u5B54\u94BB", short: "\u817E\u946B", cat: "drill", contact: "", phone: "", email: "", addr: "", lead: 3, on: true },
+        { id: "sp-etch", name: "\u8680\u7EB9", short: "\u8680\u7EB9", cat: "etch", contact: "", phone: "", email: "", addr: "", lead: 6, on: true }
       ];
       var SUPPLIERS = {
-        base: { id: "sp-base", name: "\u6052\u94A2\u6A21\u80DA", short: "\u6052\u94A2" },
-        hr: { id: "sp-hr", name: "\u7CBE\u8FBE\u70ED\u6D41\u9053", short: "\u7CBE\u8FBE" },
-        wire: { id: "sp-wire", name: "\u534E\u946B\u7EBF\u5272", short: "\u534E\u946B" },
-        cnc: { id: "sp-cnc", name: "\u8054\u53D1\u7CBE\u96D5", short: "\u8054\u53D1" },
-        mold: { id: "sp-mold", name: "\u4E1C\u5357\u6A21\u5177", short: "\u4E1C\u5357" }
+        base: { id: "sp-base", name: "\u91D1\u9510\u6A21\u80DA", short: "\u91D1\u9510" },
+        hr: { id: "sp-hr", name: "\u91D1\u9E3F\u70ED\u6D41\u9053", short: "\u91D1\u9E3F" },
+        wire: { id: "sp-wire", name: "\u5929\u8D24\u7CBE\u5BC6\u7EC4\u4EF6", short: "\u5929\u8D24" },
+        cnc: { id: "sp-cnc", name: "\u65B0\u94ED\u6770", short: "\u65B0\u94ED\u6770" },
+        mold: { id: "sp-mold", name: "\u65B0\u94ED\u6770", short: "\u65B0\u94ED\u6770" }
       };
       var PROC_SUP_CAT = {
-        Z1: ["cnc", "other"],
+        Z1: ["drill", "cnc", "other"],
         Z2: ["cnc", "other"],
         Z3: ["cnc"],
         Z4: ["cnc"],
@@ -790,9 +792,12 @@
               }
               var vmap = sm.applyAll(s, rows);
               if (authUser && authUser.uid) s.user = authUser.uid;
+              var supChanged = s.supVer !== SUP_VER;
+              if (supChanged) migrateSups(s);
               cache = s;
               write(s);
               sm.setBaseline(s, vmap);
+              if (supChanged) scheduleFlush(s);
               setCloud({ status: "on", text: "\u5DF2\u4E0E\u4E91\u7AEF\u540C\u6B65", at: u.now(), changed: 0 });
               return cloudInfo();
             });
@@ -851,6 +856,10 @@
           write(s);
         }
         cache = s;
+        if (s.supVer !== SUP_VER) {
+          migrateSups(s);
+          write(s);
+        }
         registerExtras(s);
         return s;
       }
@@ -974,10 +983,46 @@
             catName: seed.CAT_NAME[s.cat] || "\u5176\u4ED6\u5916\u534F",
             contact: s.contact,
             phone: s.phone,
+            email: s.email || "",
+            addr: s.addr || "",
             lead: s.lead,
             on: s.on !== false
           };
         });
+      }
+      var SUP_VER = 2;
+      var SUP_SEED_IDS = {
+        "sp-base": 1,
+        "sp-base2": 1,
+        "sp-hr": 1,
+        "sp-hr2": 1,
+        "sp-ds": 1,
+        "sp-ds2": 1,
+        "sp-wire": 1,
+        "sp-wire2": 1,
+        "sp-wire3": 1,
+        "sp-cnc": 1,
+        "sp-cnc2": 1,
+        "sp-cnc3": 1,
+        "sp-mold": 1,
+        "sp-mold2": 1,
+        "sp-mold3": 1,
+        "sp-steel": 1,
+        "sp-steel2": 1,
+        "sp-std": 1,
+        "sp-heat": 1,
+        "sp-drill": 1,
+        "sp-etch": 1
+      };
+      function migrateSups(s) {
+        if (!s) return s;
+        if (s.supVer === SUP_VER) return s;
+        var keep = (s.sups || []).filter(function(x) {
+          return x && !SUP_SEED_IDS[x.id];
+        });
+        s.sups = initSuppliers().concat(keep);
+        s.supVer = SUP_VER;
+        return s;
       }
       function initAssign(list) {
         var ag = {};
@@ -1037,6 +1082,8 @@
           // 文员/采购手工补录的零件（按模号），基线零件仍由穴数推导
           sups: initSuppliers(),
           // 供应商名录（可增改）
+          supVer: SUP_VER,
+          // 默认供应商名录版本，升级时用来判断是否需要替换
           rev: {},
           revs: [],
           logs: [],
@@ -1393,6 +1440,8 @@
             catName: s.catName,
             contact: s.contact,
             phone: s.phone,
+            email: s.email || "",
+            addr: s.addr || "",
             lead: s.lead,
             on: s.on,
             stText: s.on ? "\u5408\u4F5C\u4E2D" : "\u5DF2\u505C\u7528",
@@ -1430,6 +1479,8 @@
           catName: seed.CAT_NAME[o.cat || "other"] || "\u5176\u4ED6\u5916\u534F",
           contact: o.contact || "",
           phone: o.phone || "",
+          email: (o.email || "").trim(),
+          addr: (o.addr || "").trim(),
           lead: Number(o.lead) || 0,
           on: true
         });
