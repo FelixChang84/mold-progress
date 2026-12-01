@@ -24,3 +24,29 @@
 ## 落地页
 
 `site/index.html` 为自包含静态页（logo 内嵌于 `site/assets/`），无外部依赖，可直接部署到任意静态托管（Cloudflare Pages / GitHub Pages / Netlify）。
+
+## 自动部署（GitHub ↔ Cloudflare 永久自动同步）
+
+> 规则：本仓库任何提交（`git push`）都会自动触发 Cloudflare Pages 重新构建部署，线上版本始终与仓库最新内容一致，无需手动发布。
+
+| 项 | 值 |
+|---|---|
+| GitHub 仓库 | `FelixChang84/mold-progress` |
+| 生产分支 | `main` |
+| 构建输出目录 | `site` |
+| Cloudflare Pages 项目 | `mold-progress` |
+| 线上地址 | `https://jofuki.ccwu.cc`（别名 `https://mold-progress-12f.pages.dev`） |
+| Cloudflare Worker（API） | `mold-progress-api`（绑定 D1 `mold-progress-db`） |
+
+### 触发方式
+Cloudflare Pages「Settings → Builds & deployments」已绑定本 GitHub 仓库（source.type=github），监听 `main` 分支，输出目录为 `site`。**只需 push，构建与发布自动完成。**
+
+### 更新路径
+| 改动 | 操作 |
+|---|---|
+| 改前端页面/交互 | 改 `site/js/app.js` 或 `site/index.html` → push |
+| 改业务逻辑 | 改 `site/js/store.js` → 重跑 esbuild 打包 `site/js/bundle.js` → push |
+| 改后端 API | 改 `worker/` → `wrangler deploy` |
+| 改 D1 表结构/数据 | `wrangler d1 execute --remote` 或 D1 REST API |
+
+> 成本原则：全程使用免费额度（Cloudflare Pages / Workers / D1 免费档 + GitHub 免费仓库），不引入收费云服务。
