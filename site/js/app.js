@@ -12,8 +12,13 @@
   var MAT = ['ABS', 'PP', 'PE', 'POM', 'PC', 'PA', 'PMMA'];
   var TPL = [{ v: 'A', n: '新开模' }, { v: 'B', n: '外发开模' }, { v: 'C', n: '共用改制' }];
   var PROC_SUP_CAT = { Z1: ['cnc', 'other'], Z2: ['cnc', 'other'], Z3: ['cnc'], Z4: ['cnc'], Z5: ['wire'], Z6: ['wire'], Z7: ['other'] };
-  var IDENT_KEY = 'wb_ident_v1';
-  var AUTH_KEY = 'wb_auth_v1';   // 登录成功后的密码摘要，用于免重复输入
+  var IDENT_KEY = 'wb_ident_v1';   // 只记上次选的身份 id，不代表已登录
+  /* 服务端下发的成员名单（公开端点，仅 id/姓名/岗位组），未登录时供首页下拉使用 */
+  var ROSTER = [];
+  var GROUP_NAME = {
+    manager: '模具主管', design: '设计人员', clerk: '文员',
+    buyer: '采购', cnc: 'CNC 编程', fitter: '钳工组长', guest: '未分配岗位'
+  };
 
   /* ================= 工具 ================= */
   function $(id) { return document.getElementById(id); }
@@ -29,9 +34,8 @@
   function readIdent() { try { return localStorage.getItem(IDENT_KEY); } catch (e) { return null; } }
   function writeIdent(id) { try { localStorage.setItem(IDENT_KEY, id); } catch (e) {} }
   function clearIdent() { try { localStorage.removeItem(IDENT_KEY); } catch (e) {} }
-  function readAuth() { try { return localStorage.getItem(AUTH_KEY); } catch (e) { return null; } }
-  function writeAuth(a) { try { localStorage.setItem(AUTH_KEY, a); } catch (e) {} }
-  function clearAuth() { try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+  /* 登录态只由服务端 token 决定，本地不再保存任何密码摘要 */
+  function clearAuth() { store.clearTok(); clearIdent(); }
 
   /* ================= toast ================= */
   var toastTimer = null;
@@ -111,6 +115,7 @@
       if (opt.onOk) { var r = opt.onOk(modal); if (r === false) return; }
       close();
     };
+    modal._close = close;   // 异步 onOk（如后端校验）成功后自行关闭用
     requestAnimationFrame(function () { mask.classList.add('show'); modal.classList.add('show'); });
     return modal;
   }
@@ -152,51 +157,79 @@
     window.scrollTo(0, 0);
   }
   function renderGate() {
-    var members = store.members();
+    var local = store.members();
+    var list;
+    if (ROSTER.length) {
+      // 名单以服务端为准（新设备、本地无缓存时也能选身份），本地只用来补颜色与待办数
+      list = ROSTER.map(function (r) {
+        var l = null;
+        local.forEach(function (x) { if (x.id === r.id) l = x; });
+        return {
+          id: r.id,
+          name: (l && l.name) || r.name,
+          groupName: GROUP_NAME[r.grp] || (l && l.groupName) || '',
+          duty: (l && l.duty) || '',
+          color: (l && l.color) || '#1B5FBE',
+          todo: l ? store.myStat(r.id).todo : 0
+        };
+      });
+    } else {
+      list = local;
+    }
     var h = '';
-    members.forEach(function (m) {
-      var my = store.myStat(m.id);
+    list.forEach(function (m) {
+      var todo = m.todo || 0;
       h += '<button type="button" class="who-opt" data-gate-id="' + esc(m.id) + '">' +
         '<span class="av" style="background:' + esc(m.color || '#1B5FBE') + '">' + esc((m.name || '?').slice(0, 1)) + '</span>' +
         '<span class="grow" style="display:flex;flex-direction:column">' +
           '<span class="who-opt-nm">' + esc(m.name) + '</span>' +
           '<span class="who-opt-role">' + esc(m.groupName || m.role || '') + (m.duty ? ' · ' + esc(m.duty) : '') + '</span>' +
         '</span>' +
-        '<span class="who-opt-todo num">' + my.todo + ' 待办</span>' +
+        (todo ? '<span class="who-opt-todo num">' + todo + ' 待办</span>' : '<span class="who-opt-lock" aria-hidden="true">🔒</span>') +
         '</button>';
     });
     $('whoSelectMenu').innerHTML = h;
     initAddrMap();
   }
-  /* 选择身份后必须输入该成员的进入密码，校验通过才进工作台 */
+  /* 选择身份后必须输入该成员的进入密码，由服务端校验，通过才签发 token 并进工作台 */
   function pickIdent(id) {
     var m = null;
     store.members().forEach(function (x) { if (x.id === id) m = x; });
+    if (!m) ROSTER.forEach(function (x) { if (x.id === id) m = { id: x.id, name: x.name, groupName: GROUP_NAME[x.grp] }; });
     var nm = (m && m.name) || '';
     closeWhoMenu();
-    var firstTime = !store.hasPwd(id);
     var modal = openModal({
       title: '进入工作台 · ' + nm,
       body:
         '<div class="field"><label>' + esc(nm) + ' 的进入密码</label>' +
         '<input id="fPwd" type="password" autocomplete="current-password" placeholder="请输入密码" /></div>' +
-        (firstTime ? '<div class="tiny mut" style="margin-top:10px">首次登录的初始密码是 <b>' + esc(store.defaultPwd) + '</b>，进入后可在「我的」页修改。</div>' : ''),
+        '<div class="tiny mut" style="margin-top:10px">密码由服务器校验并记录错误次数，连续输错 5 次会锁定 15 分钟。忘记密码请联系主管重置。</div>',
       okText: '进入',
       onOk: function (md) {
         var pwd = md.querySelector('#fPwd').value;
-        var r = store.verifyPwd(id, pwd);
-        if (!r.ok) { toast(r.msg || '密码不正确', 'err'); return false; }
-        writeIdent(id);
-        writeAuth(r.auth);
-        store.setUser(id);
-        parseHash();
-        toast('已进入 · ' + (store.getUser().name || ''));
-        var gate = $('gate');
-        gate.classList.add('gate-leave');
-        setTimeout(function () {
-          gate.classList.remove('gate-leave');
-          showApp();
-        }, 180);
+        if (!pwd) { toast('请输入密码', 'err'); return false; }
+        var btn = md.querySelector('[data-ok]');
+        if (btn) { btn.disabled = true; btn.textContent = '验证中…'; }
+        var done = function () { if (btn) { btn.disabled = false; btn.textContent = '进入'; } };
+
+        store.login(id, pwd).then(function (r) {
+          done();
+          if (!r || !r.ok) { toast((r && r.error) || '密码不正确', 'err'); return; }
+          writeIdent(id);
+          store.setUser(id);
+          if (modal._close) modal._close();
+          parseHash();
+          toast('已进入 · ' + (r.name || nm));
+          var gate = $('gate');
+          gate.classList.add('gate-leave');
+          setTimeout(function () {
+            gate.classList.remove('gate-leave');
+            showApp();
+            // 登录后必须拉一次云端数据并建立同步基线，否则本地改动不会上云
+            store.hydrate().then(function () { render(); });
+          }, 180);
+        });
+        return false;   // 等异步结果，不立刻关闭
       }
     });
     var inp = modal.querySelector('#fPwd');
@@ -658,6 +691,7 @@
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">';
     h += '<button class="btn btn-line btn-sm" data-action="change-pwd">改密码</button>';
     h += '<button class="btn btn-line btn-sm" data-action="who">切换身份</button>';
+    h += '<button class="btn btn-line btn-sm" data-action="sign-out">退出登录</button>';
     h += '</div>';
     h += '</div></div>';
 
@@ -678,7 +712,11 @@
     members.forEach(function (m) {
       h += '<tr><td><span style="display:flex;align-items:center;gap:8px"><span class="av" style="width:26px;height:26px;font-size:12px;background:' + m.color + '">' + esc(m.name.slice(0, 1)) + '</span><span style="font-weight:600">' + esc(m.name) + '</span>' + (m.id === user.id ? '<span class="tag st-run" style="font-size:10px">当前</span>' : '') + '</span></td>';
       h += '<td>' + esc(m.groupName) + '</td><td class="tiny mut">' + esc(m.duty || '') + '</td>';
-      h += '<td style="text-align:right">' + (!m.builtin && m.id !== user.id ? '<button class="btn btn-danger btn-sm" data-action="rm-member" data-id="' + esc(m.id) + '">移除</button>' : '') + '</td></tr>';
+      var canManage = (user.group === 'manager' || user.group === 'design');   // 真正校验在服务端
+      h += '<td style="text-align:right;white-space:nowrap">' +
+        (canManage && m.id !== user.id ? '<button class="btn btn-line btn-sm" data-action="reset-pwd" data-id="' + esc(m.id) + '" data-name="' + esc(m.name) + '">重置密码</button> ' : '') +
+        (!m.builtin && m.id !== user.id ? '<button class="btn btn-danger btn-sm" data-action="rm-member" data-id="' + esc(m.id) + '">移除</button>' : '') +
+        '</td></tr>';
     });
     h += '</tbody></table></div></div>';
 
@@ -897,28 +935,35 @@
     }).concat(['CANCEL']));
   }
 
-  /* 成员管理 */
+  /* 新增成员：后端建号（密码只落服务端）后再写本地档案 */
   function openAddMember() {
     var groups = store.groupList();
     var body =
       '<div class="field"><label>姓名（2-8 字）</label><input id="fName" maxlength="8" /></div>' +
       '<div class="field"><label>岗位组</label><select id="fGroup">' + groups.map(function (g) { return '<option value="' + g.code + '">' + g.name + '</option>'; }).join('') + '</select></div>' +
-      '<div class="field"><label>进入密码（4-32 位，该成员登录时使用）</label><input id="fPwd" type="text" placeholder="给该成员设置一个密码" /></div>';
+      '<div class="field"><label>进入密码（4-32 位，该成员登录时使用）</label><input id="fPwd" type="text" placeholder="给该成员设置一个密码" /></div>' +
+      '<div class="tiny mut" style="margin-top:10px">密码由服务器加盐保存，任何人（包括管理员）都看不到明文，只能重置。</div>';
     openModal({
       title: '添加成员', body: body, okText: '添加',
       onOk: function (modal) {
-        var r = store.addMember({
+        var btn = modal.querySelector('[data-ok]');
+        if (btn) { btn.disabled = true; btn.textContent = '创建中…'; }
+        var restore = function () { if (btn) { btn.disabled = false; btn.textContent = '添加'; } };
+        store.addMember({
           name: modal.querySelector('#fName').value,
           group: modal.querySelector('#fGroup').value,
           pwd: modal.querySelector('#fPwd').value
+        }).then(function (r) {
+          restore();
+          if (r && r.ok) { if (modal._close) modal._close(); toast(r.msg); render(); }
+          else { toast((r && r.msg) || '添加失败', 'err'); }
         });
-        if (r && r.ok) { toast(r.msg); render(); }
-        else { toast((r && r.msg) || '添加失败', 'err'); return false; }
+        return false;
       }
     });
   }
 
-  /* 修改自己的登录密码 */
+  /* 修改自己的登录密码（服务端校验原密码） */
   function openChangePwd() {
     var user = store.getUser();
     var body =
@@ -931,11 +976,42 @@
         var o = modal.querySelector('#fOldPwd').value;
         var n = modal.querySelector('#fNewPwd').value;
         var n2 = modal.querySelector('#fNewPwd2').value;
+        if (!o) { toast('请输入原密码', 'err'); return false; }
         if (n !== n2) { toast('两次输入的新密码不一致', 'err'); return false; }
-        var r = store.setPwd(user.id, o, n);
-        if (!r || !r.ok) { toast((r && r.msg) || '修改失败', 'err'); return false; }
-        writeAuth(r.auth); // 同步更新本地免登录凭据，避免下次被强制重登
-        toast('密码已更新');
+        if (n.length < 4 || n.length > 32) { toast('新密码需 4-32 位', 'err'); return false; }
+
+        var btn = modal.querySelector('[data-ok]');
+        if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+        store.changePwd(o, n).then(function (r) {
+          if (btn) { btn.disabled = false; btn.textContent = '保存'; }
+          if (!r || !r.ok) { toast((r && r.msg) || '修改失败', 'err'); return; }
+          if (modal._close) modal._close();
+          toast('密码已修改，下次登录用新密码');
+        });
+        return false;
+      }
+    });
+  }
+
+  /* 主管/设计重置他人密码（服务端直接覆盖哈希，看不到原密码） */
+  function openResetPwd(uid, name) {
+    openModal({
+      title: '重置密码 · ' + name,
+      body: '<div class="field"><label>新密码（4-32 位）</label><input id="fNewPwd" type="text" placeholder="给该成员设置一个新密码" /></div>' +
+        '<div class="tiny mut" style="margin-top:10px">重置后该成员的旧密码立即失效，需用新密码登录；你无法查看原密码。</div>',
+      okText: '重置',
+      onOk: function (modal) {
+        var pwd = modal.querySelector('#fNewPwd').value;
+        if (pwd.length < 4 || pwd.length > 32) { toast('新密码需 4-32 位', 'err'); return false; }
+        var btn = modal.querySelector('[data-ok]');
+        if (btn) { btn.disabled = true; btn.textContent = '重置中…'; }
+        store.resetPwd(uid, pwd).then(function (r) {
+          if (btn) { btn.disabled = false; btn.textContent = '重置'; }
+          if (!r || !r.ok) { toast((r && r.msg) || '重置失败', 'err'); return; }
+          if (modal._close) modal._close();
+          toast(name + ' 的密码已重置');
+        });
+        return false;
       }
     });
   }
@@ -966,8 +1042,13 @@
     });
   }
   function removeMember(id) {
-    openSheet('确认移除该成员？', [
-      { label: '移除', danger: true, onClick: function () { var r = store.removeMember(id); toast((r && r.ok) ? r.msg : ((r && r.msg) || '移除失败'), r && r.ok ? '' : 'err'); render(); } },
+    openSheet('确认移除该成员？移除后其账号立即停用，无法再用原密码登录。', [
+      { label: '移除', danger: true, onClick: function () {
+        store.removeMember(id).then(function (r) {
+          toast((r && r.ok) ? r.msg : ((r && r.msg) || '移除失败'), r && r.ok ? '' : 'err');
+          render();
+        });
+      } },
       'CANCEL'
     ]);
   }
@@ -1021,9 +1102,18 @@
     else if (act === 'add-part') openAddPart(no);
     else if (act === 'del-mold') openDelMold(no);
     else if (act === 'change-pwd') openChangePwd();
+    else if (act === 'sign-out') {
+      openSheet('退出登录后需重新输入密码才能进入，确定退出？', [
+        { label: '退出登录', danger: true, onClick: function () {
+          store.logout().then(function () { clearAuth(); showGate(); toast('已退出登录'); });
+        } },
+        'CANCEL'
+      ]);
+    }
     else if (act === 'add-member') openAddMember();
     else if (act === 'set-quota') openSetQuota();
     else if (act === 'rm-member') removeMember(id);
+    else if (act === 'reset-pwd') openResetPwd(id, el.getAttribute('data-name') || '');
     else if (act === 'add-supplier') openAddSupplier();
     else if (act === 'toggle-supplier') { var r = store.toggleSupplier(id); toast((r && r.on) ? '已启用' : '已停用', (r && r.ok) ? '' : 'err'); if (r && r.ok) render(); }
   });
@@ -1056,23 +1146,39 @@
   /* ================= 初始化 ================= */
   store.bootstrap();
   var saved = readIdent();
-  var savedAuth = readAuth();
-  // 免登录：只有本地凭据与当前生效密码摘要一致才直接进工作台
-  var authed = !!(saved && savedAuth && store.checkAuth(saved, savedAuth));
-  if (!authed) { clearIdent(); clearAuth(); }
-  if (authed) store.setUser(saved);
   parseHash();
-  if (authed) showApp(); else showGate();
-  store.hydrate().then(function () {
-    // 云端回填后密码可能已在别处改过，重新校验；不一致则要求重新登录
-    if (authed && !store.checkAuth(saved, savedAuth)) {
-      clearIdent(); clearAuth(); authed = false;
-      store.setUser('zhang');
-      showGate(); renderGate();
-      return;
+
+  /* token 被服务端判为失效（过期 / 账号停用 / 改密）时统一回首页重登 */
+  store.onUnauth(function () {
+    clearAuth();
+    if (!isGate()) {
+      showGate();
+      toast('登录已过期，请重新登录', 'err');
     }
-    if (authed) store.setUser(saved); // 云端回填可能覆盖本地身份，用已选身份兜底
-    if (isGate()) renderGate(); else render();
   });
+
+  // 先渲染首页；若本地有 token 则隐藏首页等 whoami 结果，避免"闪一下首页又跳走"
+  showGate();
+  var hasTok = !!store.readUid();
+  if (hasTok) $('gate').style.opacity = '0';
+
+  // 身份下拉名单走公开端点，新设备 / 清缓存后也能选身份
+  store.roster().then(function (list) {
+    if (list && list.length) { ROSTER = list; renderGate(); }
+  });
+
+  // 有 token 且服务端认可 → 直接进工作台，免重复输密码
+  store.whoami().then(function (w) {
+    $('gate').style.opacity = '';
+    if (!w || !saved) { clearAuth(); showGate(); return; }
+    writeIdent(w.uid);          // 以 token 的账号为准，不信本地残留
+    store.setUser(w.uid);
+    showApp();
+    store.hydrate().then(function () {
+      if (isGate()) renderGate(); else render();
+      toast('已连接云端 · ' + (w.name || ''));
+    });
+  });
+
   window.addEventListener('hashchange', function () { if (!isGate()) { parseHash(); render(); } });
 })();

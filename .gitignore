@@ -10,3 +10,11 @@ miniprogram_npm/
 *.log
 .DS_Store
 Thumbs.db
+
+# Worker 本地开发密钥（绝不入库）
+.dev.vars
+worker/.dev.vars
+
+# 账号初始化 SQL 含密码哈希，绝不入库
+worker/seed_accounts.sql
+worker/.deploy_*.sql

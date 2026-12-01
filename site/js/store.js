@@ -33,17 +33,127 @@ var cache = null;
  * 提交带 row_ver，冲突时以云端为准回填本地。
  */
 
-var API_BASE = 'https://mold-progress-api.felix-chang84.workers.dev';
+/* 默认打线上 Worker；本地联调时页面可以在加载前设 window.WB_API_BASE 指向 wrangler dev */
+var API_BASE = (typeof window !== 'undefined' && window.WB_API_BASE) || 'https://mold-progress-api.felix-chang84.workers.dev';
 var baseline = { row_ver: 0, has: false };
 
-function api(method, path, body) {
+/* ---------------- 登录凭证（服务端签发的 HMAC token） ----------------
+ * 密码只在服务端校验，前端拿不到也存不了密码或密码摘要。
+ * token 存 localStorage，形如 v1.<payload>.<sig>，7 天有效；
+ * 每次请求放 Authorization 头，服务端验签通过才放行业务数据。
+ */
+var TOK_KEY = 'wb_tok_v1';
+var UID_KEY = 'wb_uid_v1';
+var unauthHandler = null;   // 401 时的统一回调，由页面注册
+var authUser = null;        // 当前 token 对应的账号 { uid, name, grp }，以服务端为准
+
+function readTok() { try { return localStorage.getItem(TOK_KEY) || ''; } catch (e) { return ''; } }
+function writeTok(t) { try { localStorage.setItem(TOK_KEY, t || ''); } catch (e) {} }
+function clearTok() { try { localStorage.removeItem(TOK_KEY); localStorage.removeItem(UID_KEY); } catch (e) {} }
+function readUid() { try { return localStorage.getItem(UID_KEY) || ''; } catch (e) { return ''; } }
+function writeUid(u) { try { localStorage.setItem(UID_KEY, u || ''); } catch (e) {} }
+function onUnauth(fn) { unauthHandler = fn; }
+
+function api(method, path, body, opts) {
+  opts = opts || {};
   var opt = { method: method, headers: {} };
+  var t = opts.noAuth ? '' : readTok();
+  if (t) opt.headers['Authorization'] = 'Bearer ' + t;
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
     opt.body = JSON.stringify(body);
   }
   return fetch(API_BASE + path, opt).then(function (r) {
+    if (r.status === 401) {
+      // 登录接口自身的 401 是"密码不对"，不能当成掉线处理
+      if (!opts.noAuth) {
+        clearTok();
+        if (unauthHandler) { try { unauthHandler(); } catch (e) {} }
+      }
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        var err = new Error((j && j.error) || '登录已过期，请重新登录');
+        err.unauth = !opts.noAuth;
+        err.data = j;
+        throw err;
+      });
+    }
     return r.json();
+  });
+}
+
+/* 登录：服务端校验密码并签发 token；失败返回 { ok:false, error } */
+function login(uid, pwd) {
+  return api('POST', '/api/login', { uid: uid, pwd: pwd }, { noAuth: true }).then(function (r) {
+    if (r && r.ok && r.token) {
+      writeTok(r.token);
+      writeUid(r.uid);
+      setAuthUser(r.uid, r.name, r.grp);
+      return { ok: true, uid: r.uid, name: r.name, grp: r.grp, exp: r.exp };
+    }
+    return { ok: false, error: (r && r.error) || '登录失败' };
+  }).catch(function (e) {
+    return { ok: false, error: (e && e.message) || '网络异常，无法连接后端' };
+  });
+}
+
+/* 当前登录身份以服务端账号为准：姓名与岗位组都来自 token 校验结果，
+ * 前端本地档案只负责展示细节（颜色、职责），改不了权限。 */
+function setAuthUser(uid, name, grp) {
+  authUser = uid ? { uid: uid, name: name || uid, grp: grp || 'guest' } : null;
+  if (authUser) {
+    perm.registerGroup(uid, authUser.grp);
+    // 同步当前身份，让 myNodes / myStat 等按 token 的人算
+    var s = state();
+    if (s.user !== uid) s.user = uid;
+  }
+  return authUser;
+}
+
+function getAuthUser() { return authUser; }
+
+function logout() { clearTok(); authUser = null; return Promise.resolve({ ok: true }); }
+
+/* 校验当前 token 是否仍然有效，并拿回最新姓名/岗位 */
+function whoami() {
+  if (!readTok()) return Promise.resolve(null);
+  return api('GET', '/api/whoami').then(function (r) {
+    if (r && r.ok) { setAuthUser(r.uid, r.name, r.grp); return r; }
+    return null;
+  }).catch(function () { return null; });
+}
+
+/* 首页身份下拉的名单：公开端点，只有 id / 姓名 / 岗位，无任何业务数据 */
+function roster() {
+  return fetch(API_BASE + '/api/roster').then(function (r) { return r.json(); }).then(function (r) {
+    return (r && r.ok && r.members) ? r.members : [];
+  }).catch(function () { return []; });
+}
+
+/* 改自己的密码 */
+function changePwd(oldPwd, nextPwd) {
+  return api('POST', '/api/pwd', { old: oldPwd, next: nextPwd }).then(function (r) {
+    return (r && r.ok) ? { ok: true, msg: r.msg || '密码已更新' } : { ok: false, msg: (r && r.error) || '修改失败' };
+  }).catch(function (e) {
+    return { ok: false, msg: e && e.message ? e.message : '网络异常' };
+  });
+}
+
+/* 新建成员账号（服务端建号 + 本地补业务档案） */
+function createAccount(o) {
+  o = o || {};
+  return api('POST', '/api/accounts', { uid: o.uid, name: o.name, grp: o.grp, pwd: o.pwd }).then(function (r) {
+    return (r && r.ok) ? { ok: true } : { ok: false, msg: (r && r.error) || '建号失败' };
+  }).catch(function (e) {
+    return { ok: false, msg: e && e.message ? e.message : '网络异常' };
+  });
+}
+
+/* 主管重置他人密码 */
+function resetPwd(uid, pwd) {
+  return api('POST', '/api/accounts/pwd', { uid: uid, pwd: pwd }).then(function (r) {
+    return (r && r.ok) ? { ok: true, msg: r.msg || '密码已重置' } : { ok: false, msg: (r && r.error) || '重置失败' };
+  }).catch(function (e) {
+    return { ok: false, msg: e && e.message ? e.message : '网络异常' };
   });
 }
 
@@ -68,6 +178,14 @@ function sync() {
     },
     membership: function () {
       var s = state();
+      // 已登录时身份以 token 为准；只有未登录的本地预览才回落到 seed 名单
+      if (authUser && authUser.uid) {
+        return Promise.resolve({
+          person_id: authUser.uid,
+          name: authUser.name,
+          role_group: authUser.grp
+        });
+      }
       var p = seed.PEOPLE_MAP[s.user] || seed.PEOPLE[0];
       return Promise.resolve({ person_id: p.id, name: p.name, role_group: perm.groupOf(p.id) });
     },
@@ -260,6 +378,8 @@ function hydrate(force) {
           });
         }
         var vmap = sm.applyAll(s, rows);
+        // 云端 state.user 是"最后操作的人"，不能覆盖当前登录身份，否则权限就变了
+        if (authUser && authUser.uid) s.user = authUser.uid;
         cache = s;
         write(s);
         sm.setBaseline(s, vmap);
@@ -551,7 +671,7 @@ function initState() {
     reqs: [],
     extra: [],                    // 自建成员（内置 7 人之外）
     quota: seed.QUOTA || 8,       // 协作名额上限，可在「协作成员」页改
-    pwds: {},                     // 成员密码摘要（id → sha256 摘要，不存明文）
+    pwds: {},                     // 已废弃：密码改由服务端 accounts 表托管，此处仅为兼容旧数据
     moldDel: {},                  // 已删除模号（seed 基线无法物理删除，用标记隐藏）
     user: 'zhang'
   };
@@ -2182,6 +2302,23 @@ function members() {
       duty: p.duty || '', group: g, groupName: perm.groupName(g), builtin: false
     });
   });
+  // 服务端账号若不在本地档案里（换设备、档案未同步），也要能当身份用，
+  // 且岗位组以服务端为准 —— 否则会 fallback 到第一个人造成越权
+  if (authUser && authUser.uid) {
+    var hit = null;
+    out.forEach(function (x) { if (x.id === authUser.uid) hit = x; });
+    if (hit) {
+      hit.group = authUser.grp || hit.group;
+      hit.groupName = perm.groupName(hit.group);
+      hit.name = authUser.name || hit.name;
+    } else {
+      out.push({
+        id: authUser.uid, name: authUser.name || authUser.uid,
+        role: perm.groupName(authUser.grp), color: '#4A6FA5', duty: '',
+        group: authUser.grp, groupName: perm.groupName(authUser.grp), builtin: false
+      });
+    }
+  }
   return out;
 }
 
@@ -2207,40 +2344,49 @@ function setQuota(n) {
   return { ok: true, msg: '名额已改为 ' + q.max + ' 人（已用 ' + q.used + '）', quota: q };
 }
 
-/* 新增成员：占用一个名额，岗位组决定他能改什么 */
+/* 新增成员：先在后端建账号（密码只落服务端），成功后再写本地业务档案
+ * 返回 Promise，失败时 msg 直接给页面提示
+ */
 function addMember(o) {
   o = o || {};
   var name = (o.name || '').replace(/\s+/g, '');
-  if (name.length < 2) return { ok: false, msg: '姓名至少 2 个字' };
-  if (name.length > 8) return { ok: false, msg: '姓名最多 8 个字' };
+  if (name.length < 2) return Promise.resolve({ ok: false, msg: '姓名至少 2 个字' });
+  if (name.length > 8) return Promise.resolve({ ok: false, msg: '姓名最多 8 个字' });
   var q = quota();
   if (q.used >= q.max) {
-    return { ok: false, msg: '名额已满（' + q.used + '/' + q.max + '），请先调整名额' };
+    return Promise.resolve({ ok: false, msg: '名额已满（' + q.used + '/' + q.max + '），请先调整名额' });
   }
   var dup = members().filter(function (p) { return p.name === name; });
-  if (dup.length) return { ok: false, msg: '已有同名成员：' + name };
+  if (dup.length) return Promise.resolve({ ok: false, msg: '已有同名成员：' + name });
 
   var g = o.group || 'fitter';
-  if (!perm.GROUP_NAME[g] || g === 'guest') return { ok: false, msg: '岗位组无效' };
+  if (!perm.GROUP_NAME[g] || g === 'guest') return Promise.resolve({ ok: false, msg: '岗位组无效' });
 
   var pwd = String(o.pwd == null ? '' : o.pwd);
-  if (pwd.length < 4 || pwd.length > 32) return { ok: false, msg: '进入密码需 4-32 位' };
+  if (pwd.length < 4 || pwd.length > 32) return Promise.resolve({ ok: false, msg: '进入密码需 4-32 位' });
 
-  var s = state();
-  s.extra = s.extra || [];
   var id = 'u' + (Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
-  s.extra.push({
-    id: id, name: name, role: perm.groupName(g),
-    color: o.color || '#4A6FA5', duty: o.duty || '', group: g
+
+  return createAccount({ uid: id, name: name, grp: g, pwd: pwd }).then(function (r) {
+    if (!r || !r.ok) return { ok: false, msg: r.msg || '建号失败' };
+
+    var s = state();
+    s.extra = s.extra || [];
+    s.extra.push({
+      id: id, name: name, role: perm.groupName(g),
+      color: o.color || '#4A6FA5', duty: o.duty || '', group: g
+    });
+    // 密码已由服务端托管，本地不再保存任何摘要
+    if (s.pwds && s.pwds[id]) delete s.pwds[id];
+    perm.registerGroup(id, g);
+    commit(s);
+    return { ok: true, id: id, msg: '已添加 ' + name + '（' + perm.groupName(g) + '）' };
   });
-  s.pwds = s.pwds || {};
-  s.pwds[id] = hashPwd(pwd);
-  perm.registerGroup(id, g);
-  commit(s);
-  return { ok: true, id: id, msg: '已添加 ' + name + '（' + perm.groupName(g) + '）' };
 }
 
-/* 移除成员：只能删自建的，内置 7 人不动；当前身份不能删自己 */
+/* 移除成员：只能删自建的，内置 7 人不动；当前身份不能删自己
+ * 同步停用服务端账号（否则旧密码仍能登录），返回 Promise
+ */
 function removeMember(id) {
   var s = state();
   var extra = s.extra || [];
@@ -2248,112 +2394,45 @@ function removeMember(id) {
   for (var i = 0; i < extra.length; i++) {
     if (extra[i].id === id) idx = i;
   }
-  if (idx < 0) return { ok: false, msg: '内置成员不可删除' };
-  if (s.user === id) return { ok: false, msg: '不能删除当前登录身份' };
+  if (idx < 0) return Promise.resolve({ ok: false, msg: '内置成员不可删除' });
+  if (s.user === id) return Promise.resolve({ ok: false, msg: '不能删除当前登录身份' });
   var name = extra[idx].name;
-  extra.splice(idx, 1);
-  s.extra = extra;
-  commit(s);
-  return { ok: true, msg: '已移除 ' + name };
+
+  return api('POST', '/api/accounts/off', { uid: id }).then(function (r) {
+    if (!r || !r.ok) return { ok: false, msg: (r && r.error) || '停用账号失败' };
+    var s2 = state();
+    var list = s2.extra || [];
+    s2.extra = list.filter(function (x) { return x.id !== id; });
+    perm.registerGroup(id, 'guest');
+    commit(s2);
+    return { ok: true, msg: '已移除 ' + name + '（账号已停用）' };
+  }).catch(function (e) {
+    return { ok: false, msg: (e && e.message) || '移除失败' };
+  });
 }
 
 /* ---------------- 密码 ----------------
- * 每个成员一个进入密码。为了跨设备一致，摘要随 state 同步到云端；
- * 只存 SHA-256 摘要、不存明文，所以看 state 也读不出原密码。
- * 内置 7 人首次使用的初始密码是 DEFAULT_PWD，登录后可在「我的」自行修改。
+ * 密码已整体迁移到服务端：accounts 表存 PBKDF2-SHA256 加盐哈希，
+ * 前端既不存明文也不存摘要，本地无任何可离线爆破的材料。
+ * 登录走 login()，改密走 changePwd()，重置走 resetPwd()。
  */
-var DEFAULT_PWD = 'sb2026';
 
-/* 纯 JS SHA-256（同步、无依赖，避免 crypto.subtle 在非 HTTPS 环境不可用） */
-function sha256(ascii) {
-  function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
-  var maxWord = Math.pow(2, 32), result = '', words = [], i, j;
-  var asciiBitLength = ascii.length * 8;
-  var hash = sha256.h = sha256.h || [];
-  var k = sha256.k = sha256.k || [];
-  var primeCounter = k.length;
-  var isComposite = {};
-  for (var candidate = 2; primeCounter < 64; candidate++) {
-    if (!isComposite[candidate]) {
-      for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
-      hash[primeCounter] = (Math.pow(candidate, .5) * maxWord) | 0;
-      k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
-    }
-  }
-  ascii += '\x80';
-  while (ascii.length % 64 - 56) ascii += '\x00';
-  for (i = 0; i < ascii.length; i++) {
-    j = ascii.charCodeAt(i);
-    if (j >> 8) return '';
-    words[i >> 2] |= j << ((3 - i) % 4) * 8;
-  }
-  words[words.length] = (asciiBitLength / maxWord) | 0;
-  words[words.length] = asciiBitLength;
-  for (j = 0; j < words.length;) {
-    var w = words.slice(j, j += 16), oldHash = hash;
-    hash = hash.slice(0, 8);
-    for (i = 0; i < 64; i++) {
-      var w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
-      var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & hash[5]) ^ (~e & hash[6])) + k[i] +
-        (w[i] = (i < 16) ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
-      var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
-      hash = [(temp1 + temp2) | 0].concat(hash);
-      hash[4] = (hash[4] + temp1) | 0;
-    }
-    for (i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
-  }
-  for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) {
-    var b = (hash[i] >> (j * 8)) & 255;
-    result += ((b < 16) ? 0 : '') + b.toString(16);
-  }
-  return result;
+/* ---- 旧版本地密码逻辑：已整体废弃 ----
+ * 密码校验搬到服务端（见上方 login()），前端不再持有任何密码或摘要。
+ * 这几个函数保留成"永远拒绝"的桩，防止任何残留调用意外放行。
+ */
+function hasPwd() { return false; }
+
+function verifyPwd() {
+  return { ok: false, msg: '密码校验已迁移到服务端，请重新登录' };
 }
 
-/* 加盐后取摘要，防止直接拿摘要查彩虹表 */
-function hashPwd(pwd) {
-  var s = 'sb-mold::' + String(pwd == null ? '' : pwd) + '::2026';
-  var ascii = typeof unescape === 'function' ? unescape(encodeURIComponent(s)) : s;
-  return sha256(ascii);
+function checkAuth() { return false; }
+
+function setPwd() {
+  return { ok: false, msg: '密码由服务端管理，请使用「修改密码」' };
 }
 
-/* 某成员当前生效的摘要：已设密码用存值，未设用初始密码摘要 */
-function pwdEffective(id) {
-  var p = (state().pwds || {})[id];
-  return p || hashPwd(DEFAULT_PWD);
-}
-
-function hasPwd(id) {
-  return !!(state().pwds || {})[id];
-}
-
-/* 校验密码；成功返回 { ok:true, auth }，auth 给前端存 localStorage 做免重复登录 */
-function verifyPwd(id, pwd) {
-  if (!id) return { ok: false, msg: '未知成员' };
-  var h = hashPwd(pwd);
-  if (h === pwdEffective(id)) return { ok: true, auth: h };
-  return { ok: false, msg: '密码不正确' };
-}
-
-/* 启动时免登录校验：localStorage 里存的 auth 必须等于当前生效摘要。
- * 密码一旦被改，摘要变化，旧 auth 自动失效，必须重新输入。 */
-function checkAuth(id, auth) {
-  if (!id || !auth) return false;
-  return auth === pwdEffective(id);
-}
-
-/* 修改密码：需验证原密码（首次设置内置成员密码时原密码即初始密码） */
-function setPwd(id, oldPwd, newPwd) {
-  id = id || state().user;
-  newPwd = String(newPwd == null ? '' : newPwd);
-  if (newPwd.length < 4 || newPwd.length > 32) return { ok: false, msg: '新密码需 4-32 位' };
-  var v = verifyPwd(id, oldPwd);
-  if (!v.ok) return { ok: false, msg: '原密码不正确' };
-  var s = state();
-  s.pwds = s.pwds || {};
-  s.pwds[id] = hashPwd(newPwd);
-  commit(s);
-  return { ok: true, msg: '密码已更新', auth: hashPwd(newPwd) };
-}
 
 function setUser(id) {
   var s = state();
@@ -2365,9 +2444,11 @@ function setUser(id) {
 function getUser() {
   var s = state();
   var list = members();
+  // 已登录时身份以 token 的 uid 为准，避免本地 state.user 被改包提权
+  var want = (authUser && authUser.uid) || s.user;
   var p = null;
   for (var i = 0; i < list.length; i++) {
-    if (list[i].id === s.user) p = list[i];
+    if (list[i].id === want) p = list[i];
   }
   if (!p) p = list[0] || seed.PEOPLE[0];
   var g = perm.groupOf(p.id);
@@ -2597,12 +2678,24 @@ module.exports = {
   addMember: addMember,
   removeMember: removeMember,
   groupList: perm.groupList,
-  // 密码
+  // 鉴权（服务端 token）
+  login: login,
+  logout: logout,
+  whoami: whoami,
+  roster: roster,
+  changePwd: changePwd,
+  createAccount: createAccount,
+  resetPwd: resetPwd,
+  onUnauth: onUnauth,
+  readUid: readUid,
+  clearTok: clearTok,
+  setAuthUser: setAuthUser,
+  getAuthUser: getAuthUser,
+  // 已废弃的本地密码接口（恒返回拒绝，仅为兼容残留调用）
   verifyPwd: verifyPwd,
   setPwd: setPwd,
   checkAuth: checkAuth,
   hasPwd: hasPwd,
-  defaultPwd: DEFAULT_PWD,
   hydrate: hydrate,
   cloudInfo: cloudInfo,
   bindMember: bindMember,

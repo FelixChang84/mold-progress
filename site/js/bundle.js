@@ -429,16 +429,151 @@
       var NEXT = { todo: "doing", doing: "done", done: "blk", blk: "todo" };
       var PERM = perm.CAPS;
       var cache = null;
-      var API_BASE = "https://mold-progress-api.felix-chang84.workers.dev";
+      var API_BASE = typeof window !== "undefined" && window.WB_API_BASE || "https://mold-progress-api.felix-chang84.workers.dev";
       var baseline = { row_ver: 0, has: false };
-      function api(method, path, body) {
+      var TOK_KEY = "wb_tok_v1";
+      var UID_KEY = "wb_uid_v1";
+      var unauthHandler = null;
+      var authUser = null;
+      function readTok() {
+        try {
+          return localStorage.getItem(TOK_KEY) || "";
+        } catch (e) {
+          return "";
+        }
+      }
+      function writeTok(t) {
+        try {
+          localStorage.setItem(TOK_KEY, t || "");
+        } catch (e) {
+        }
+      }
+      function clearTok() {
+        try {
+          localStorage.removeItem(TOK_KEY);
+          localStorage.removeItem(UID_KEY);
+        } catch (e) {
+        }
+      }
+      function readUid() {
+        try {
+          return localStorage.getItem(UID_KEY) || "";
+        } catch (e) {
+          return "";
+        }
+      }
+      function writeUid(u2) {
+        try {
+          localStorage.setItem(UID_KEY, u2 || "");
+        } catch (e) {
+        }
+      }
+      function onUnauth(fn) {
+        unauthHandler = fn;
+      }
+      function api(method, path, body, opts) {
+        opts = opts || {};
         var opt = { method, headers: {} };
+        var t = opts.noAuth ? "" : readTok();
+        if (t) opt.headers["Authorization"] = "Bearer " + t;
         if (body !== void 0) {
           opt.headers["Content-Type"] = "application/json";
           opt.body = JSON.stringify(body);
         }
         return fetch(API_BASE + path, opt).then(function(r) {
+          if (r.status === 401) {
+            if (!opts.noAuth) {
+              clearTok();
+              if (unauthHandler) {
+                try {
+                  unauthHandler();
+                } catch (e) {
+                }
+              }
+            }
+            return r.json().catch(function() {
+              return {};
+            }).then(function(j) {
+              var err = new Error(j && j.error || "\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
+              err.unauth = !opts.noAuth;
+              err.data = j;
+              throw err;
+            });
+          }
           return r.json();
+        });
+      }
+      function login(uid, pwd) {
+        return api("POST", "/api/login", { uid, pwd }, { noAuth: true }).then(function(r) {
+          if (r && r.ok && r.token) {
+            writeTok(r.token);
+            writeUid(r.uid);
+            setAuthUser(r.uid, r.name, r.grp);
+            return { ok: true, uid: r.uid, name: r.name, grp: r.grp, exp: r.exp };
+          }
+          return { ok: false, error: r && r.error || "\u767B\u5F55\u5931\u8D25" };
+        }).catch(function(e) {
+          return { ok: false, error: e && e.message || "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u65E0\u6CD5\u8FDE\u63A5\u540E\u7AEF" };
+        });
+      }
+      function setAuthUser(uid, name, grp) {
+        authUser = uid ? { uid, name: name || uid, grp: grp || "guest" } : null;
+        if (authUser) {
+          perm.registerGroup(uid, authUser.grp);
+          var s = state();
+          if (s.user !== uid) s.user = uid;
+        }
+        return authUser;
+      }
+      function getAuthUser() {
+        return authUser;
+      }
+      function logout() {
+        clearTok();
+        authUser = null;
+        return Promise.resolve({ ok: true });
+      }
+      function whoami() {
+        if (!readTok()) return Promise.resolve(null);
+        return api("GET", "/api/whoami").then(function(r) {
+          if (r && r.ok) {
+            setAuthUser(r.uid, r.name, r.grp);
+            return r;
+          }
+          return null;
+        }).catch(function() {
+          return null;
+        });
+      }
+      function roster() {
+        return fetch(API_BASE + "/api/roster").then(function(r) {
+          return r.json();
+        }).then(function(r) {
+          return r && r.ok && r.members ? r.members : [];
+        }).catch(function() {
+          return [];
+        });
+      }
+      function changePwd(oldPwd, nextPwd) {
+        return api("POST", "/api/pwd", { old: oldPwd, next: nextPwd }).then(function(r) {
+          return r && r.ok ? { ok: true, msg: r.msg || "\u5BC6\u7801\u5DF2\u66F4\u65B0" } : { ok: false, msg: r && r.error || "\u4FEE\u6539\u5931\u8D25" };
+        }).catch(function(e) {
+          return { ok: false, msg: e && e.message ? e.message : "\u7F51\u7EDC\u5F02\u5E38" };
+        });
+      }
+      function createAccount(o) {
+        o = o || {};
+        return api("POST", "/api/accounts", { uid: o.uid, name: o.name, grp: o.grp, pwd: o.pwd }).then(function(r) {
+          return r && r.ok ? { ok: true } : { ok: false, msg: r && r.error || "\u5EFA\u53F7\u5931\u8D25" };
+        }).catch(function(e) {
+          return { ok: false, msg: e && e.message ? e.message : "\u7F51\u7EDC\u5F02\u5E38" };
+        });
+      }
+      function resetPwd(uid, pwd) {
+        return api("POST", "/api/accounts/pwd", { uid, pwd }).then(function(r) {
+          return r && r.ok ? { ok: true, msg: r.msg || "\u5BC6\u7801\u5DF2\u91CD\u7F6E" } : { ok: false, msg: r && r.error || "\u91CD\u7F6E\u5931\u8D25" };
+        }).catch(function(e) {
+          return { ok: false, msg: e && e.message ? e.message : "\u7F51\u7EDC\u5F02\u5E38" };
         });
       }
       function mergeInto(s, remote) {
@@ -466,6 +601,13 @@
           },
           membership: function() {
             var s = state();
+            if (authUser && authUser.uid) {
+              return Promise.resolve({
+                person_id: authUser.uid,
+                name: authUser.name,
+                role_group: authUser.grp
+              });
+            }
             var p = seed.PEOPLE_MAP[s.user] || seed.PEOPLE[0];
             return Promise.resolve({ person_id: p.id, name: p.name, role_group: perm.groupOf(p.id) });
           },
@@ -656,6 +798,7 @@
                 });
               }
               var vmap = sm.applyAll(s, rows);
+              if (authUser && authUser.uid) s.user = authUser.uid;
               cache = s;
               write(s);
               sm.setBaseline(s, vmap);
@@ -912,7 +1055,7 @@
           quota: seed.QUOTA || 8,
           // 协作名额上限，可在「协作成员」页改
           pwds: {},
-          // 成员密码摘要（id → sha256 摘要，不存明文）
+          // 已废弃：密码改由服务端 accounts 表托管，此处仅为兼容旧数据
           moldDel: {},
           // 已删除模号（seed 基线无法物理删除，用标记隐藏）
           user: "zhang"
@@ -2392,6 +2535,28 @@
             builtin: false
           });
         });
+        if (authUser && authUser.uid) {
+          var hit = null;
+          out.forEach(function(x) {
+            if (x.id === authUser.uid) hit = x;
+          });
+          if (hit) {
+            hit.group = authUser.grp || hit.group;
+            hit.groupName = perm.groupName(hit.group);
+            hit.name = authUser.name || hit.name;
+          } else {
+            out.push({
+              id: authUser.uid,
+              name: authUser.name || authUser.uid,
+              role: perm.groupName(authUser.grp),
+              color: "#4A6FA5",
+              duty: "",
+              group: authUser.grp,
+              groupName: perm.groupName(authUser.grp),
+              builtin: false
+            });
+          }
+        }
         return out;
       }
       function quota() {
@@ -2415,36 +2580,38 @@
       function addMember(o) {
         o = o || {};
         var name = (o.name || "").replace(/\s+/g, "");
-        if (name.length < 2) return { ok: false, msg: "\u59D3\u540D\u81F3\u5C11 2 \u4E2A\u5B57" };
-        if (name.length > 8) return { ok: false, msg: "\u59D3\u540D\u6700\u591A 8 \u4E2A\u5B57" };
+        if (name.length < 2) return Promise.resolve({ ok: false, msg: "\u59D3\u540D\u81F3\u5C11 2 \u4E2A\u5B57" });
+        if (name.length > 8) return Promise.resolve({ ok: false, msg: "\u59D3\u540D\u6700\u591A 8 \u4E2A\u5B57" });
         var q = quota();
         if (q.used >= q.max) {
-          return { ok: false, msg: "\u540D\u989D\u5DF2\u6EE1\uFF08" + q.used + "/" + q.max + "\uFF09\uFF0C\u8BF7\u5148\u8C03\u6574\u540D\u989D" };
+          return Promise.resolve({ ok: false, msg: "\u540D\u989D\u5DF2\u6EE1\uFF08" + q.used + "/" + q.max + "\uFF09\uFF0C\u8BF7\u5148\u8C03\u6574\u540D\u989D" });
         }
         var dup = members().filter(function(p) {
           return p.name === name;
         });
-        if (dup.length) return { ok: false, msg: "\u5DF2\u6709\u540C\u540D\u6210\u5458\uFF1A" + name };
+        if (dup.length) return Promise.resolve({ ok: false, msg: "\u5DF2\u6709\u540C\u540D\u6210\u5458\uFF1A" + name });
         var g = o.group || "fitter";
-        if (!perm.GROUP_NAME[g] || g === "guest") return { ok: false, msg: "\u5C97\u4F4D\u7EC4\u65E0\u6548" };
+        if (!perm.GROUP_NAME[g] || g === "guest") return Promise.resolve({ ok: false, msg: "\u5C97\u4F4D\u7EC4\u65E0\u6548" });
         var pwd = String(o.pwd == null ? "" : o.pwd);
-        if (pwd.length < 4 || pwd.length > 32) return { ok: false, msg: "\u8FDB\u5165\u5BC6\u7801\u9700 4-32 \u4F4D" };
-        var s = state();
-        s.extra = s.extra || [];
+        if (pwd.length < 4 || pwd.length > 32) return Promise.resolve({ ok: false, msg: "\u8FDB\u5165\u5BC6\u7801\u9700 4-32 \u4F4D" });
         var id = "u" + (Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36));
-        s.extra.push({
-          id,
-          name,
-          role: perm.groupName(g),
-          color: o.color || "#4A6FA5",
-          duty: o.duty || "",
-          group: g
+        return createAccount({ uid: id, name, grp: g, pwd }).then(function(r) {
+          if (!r || !r.ok) return { ok: false, msg: r.msg || "\u5EFA\u53F7\u5931\u8D25" };
+          var s = state();
+          s.extra = s.extra || [];
+          s.extra.push({
+            id,
+            name,
+            role: perm.groupName(g),
+            color: o.color || "#4A6FA5",
+            duty: o.duty || "",
+            group: g
+          });
+          if (s.pwds && s.pwds[id]) delete s.pwds[id];
+          perm.registerGroup(id, g);
+          commit(s);
+          return { ok: true, id, msg: "\u5DF2\u6DFB\u52A0 " + name + "\uFF08" + perm.groupName(g) + "\uFF09" };
         });
-        s.pwds = s.pwds || {};
-        s.pwds[id] = hashPwd(pwd);
-        perm.registerGroup(id, g);
-        commit(s);
-        return { ok: true, id, msg: "\u5DF2\u6DFB\u52A0 " + name + "\uFF08" + perm.groupName(g) + "\uFF09" };
       }
       function removeMember(id) {
         var s = state();
@@ -2453,92 +2620,34 @@
         for (var i = 0; i < extra.length; i++) {
           if (extra[i].id === id) idx = i;
         }
-        if (idx < 0) return { ok: false, msg: "\u5185\u7F6E\u6210\u5458\u4E0D\u53EF\u5220\u9664" };
-        if (s.user === id) return { ok: false, msg: "\u4E0D\u80FD\u5220\u9664\u5F53\u524D\u767B\u5F55\u8EAB\u4EFD" };
+        if (idx < 0) return Promise.resolve({ ok: false, msg: "\u5185\u7F6E\u6210\u5458\u4E0D\u53EF\u5220\u9664" });
+        if (s.user === id) return Promise.resolve({ ok: false, msg: "\u4E0D\u80FD\u5220\u9664\u5F53\u524D\u767B\u5F55\u8EAB\u4EFD" });
         var name = extra[idx].name;
-        extra.splice(idx, 1);
-        s.extra = extra;
-        commit(s);
-        return { ok: true, msg: "\u5DF2\u79FB\u9664 " + name };
+        return api("POST", "/api/accounts/off", { uid: id }).then(function(r) {
+          if (!r || !r.ok) return { ok: false, msg: r && r.error || "\u505C\u7528\u8D26\u53F7\u5931\u8D25" };
+          var s2 = state();
+          var list = s2.extra || [];
+          s2.extra = list.filter(function(x) {
+            return x.id !== id;
+          });
+          perm.registerGroup(id, "guest");
+          commit(s2);
+          return { ok: true, msg: "\u5DF2\u79FB\u9664 " + name + "\uFF08\u8D26\u53F7\u5DF2\u505C\u7528\uFF09" };
+        }).catch(function(e) {
+          return { ok: false, msg: e && e.message || "\u79FB\u9664\u5931\u8D25" };
+        });
       }
-      var DEFAULT_PWD = "sb2026";
-      function sha256(ascii) {
-        function rr(v, a2) {
-          return v >>> a2 | v << 32 - a2;
-        }
-        var maxWord = Math.pow(2, 32), result = "", words = [], i, j;
-        var asciiBitLength = ascii.length * 8;
-        var hash = sha256.h = sha256.h || [];
-        var k2 = sha256.k = sha256.k || [];
-        var primeCounter = k2.length;
-        var isComposite = {};
-        for (var candidate = 2; primeCounter < 64; candidate++) {
-          if (!isComposite[candidate]) {
-            for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
-            hash[primeCounter] = Math.pow(candidate, 0.5) * maxWord | 0;
-            k2[primeCounter++] = Math.pow(candidate, 1 / 3) * maxWord | 0;
-          }
-        }
-        ascii += "\x80";
-        while (ascii.length % 64 - 56) ascii += "\0";
-        for (i = 0; i < ascii.length; i++) {
-          j = ascii.charCodeAt(i);
-          if (j >> 8) return "";
-          words[i >> 2] |= j << (3 - i) % 4 * 8;
-        }
-        words[words.length] = asciiBitLength / maxWord | 0;
-        words[words.length] = asciiBitLength;
-        for (j = 0; j < words.length; ) {
-          var w = words.slice(j, j += 16), oldHash = hash;
-          hash = hash.slice(0, 8);
-          for (i = 0; i < 64; i++) {
-            var w15 = w[i - 15], w2 = w[i - 2], a = hash[0], e = hash[4];
-            var temp1 = hash[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + (e & hash[5] ^ ~e & hash[6]) + k2[i] + (w[i] = i < 16 ? w[i] : w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ w15 >>> 3) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ w2 >>> 10) | 0);
-            var temp2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + (a & hash[1] ^ a & hash[2] ^ hash[1] & hash[2]);
-            hash = [temp1 + temp2 | 0].concat(hash);
-            hash[4] = hash[4] + temp1 | 0;
-          }
-          for (i = 0; i < 8; i++) hash[i] = hash[i] + oldHash[i] | 0;
-        }
-        for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) {
-          var b = hash[i] >> j * 8 & 255;
-          result += (b < 16 ? 0 : "") + b.toString(16);
-        }
-        return result;
+      function hasPwd() {
+        return false;
       }
-      function hashPwd(pwd) {
-        var s = "sb-mold::" + String(pwd == null ? "" : pwd) + "::2026";
-        var ascii = typeof unescape === "function" ? unescape(encodeURIComponent(s)) : s;
-        return sha256(ascii);
+      function verifyPwd() {
+        return { ok: false, msg: "\u5BC6\u7801\u6821\u9A8C\u5DF2\u8FC1\u79FB\u5230\u670D\u52A1\u7AEF\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55" };
       }
-      function pwdEffective(id) {
-        var p = (state().pwds || {})[id];
-        return p || hashPwd(DEFAULT_PWD);
+      function checkAuth() {
+        return false;
       }
-      function hasPwd(id) {
-        return !!(state().pwds || {})[id];
-      }
-      function verifyPwd(id, pwd) {
-        if (!id) return { ok: false, msg: "\u672A\u77E5\u6210\u5458" };
-        var h = hashPwd(pwd);
-        if (h === pwdEffective(id)) return { ok: true, auth: h };
-        return { ok: false, msg: "\u5BC6\u7801\u4E0D\u6B63\u786E" };
-      }
-      function checkAuth(id, auth) {
-        if (!id || !auth) return false;
-        return auth === pwdEffective(id);
-      }
-      function setPwd(id, oldPwd, newPwd) {
-        id = id || state().user;
-        newPwd = String(newPwd == null ? "" : newPwd);
-        if (newPwd.length < 4 || newPwd.length > 32) return { ok: false, msg: "\u65B0\u5BC6\u7801\u9700 4-32 \u4F4D" };
-        var v = verifyPwd(id, oldPwd);
-        if (!v.ok) return { ok: false, msg: "\u539F\u5BC6\u7801\u4E0D\u6B63\u786E" };
-        var s = state();
-        s.pwds = s.pwds || {};
-        s.pwds[id] = hashPwd(newPwd);
-        commit(s);
-        return { ok: true, msg: "\u5BC6\u7801\u5DF2\u66F4\u65B0", auth: hashPwd(newPwd) };
+      function setPwd() {
+        return { ok: false, msg: "\u5BC6\u7801\u7531\u670D\u52A1\u7AEF\u7BA1\u7406\uFF0C\u8BF7\u4F7F\u7528\u300C\u4FEE\u6539\u5BC6\u7801\u300D" };
       }
       function setUser(id) {
         var s = state();
@@ -2549,9 +2658,10 @@
       function getUser() {
         var s = state();
         var list = members();
+        var want = authUser && authUser.uid || s.user;
         var p = null;
         for (var i = 0; i < list.length; i++) {
-          if (list[i].id === s.user) p = list[i];
+          if (list[i].id === want) p = list[i];
         }
         if (!p) p = list[0] || seed.PEOPLE[0];
         var g = perm.groupOf(p.id);
@@ -2767,12 +2877,24 @@
         addMember,
         removeMember,
         groupList: perm.groupList,
-        // 密码
+        // 鉴权（服务端 token）
+        login,
+        logout,
+        whoami,
+        roster,
+        changePwd,
+        createAccount,
+        resetPwd,
+        onUnauth,
+        readUid,
+        clearTok,
+        setAuthUser,
+        getAuthUser,
+        // 已废弃的本地密码接口（恒返回拒绝，仅为兼容残留调用）
         verifyPwd,
         setPwd,
         checkAuth,
         hasPwd,
-        defaultPwd: DEFAULT_PWD,
         hydrate,
         cloudInfo,
         bindMember,

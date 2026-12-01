@@ -446,7 +446,7 @@ button { font-family: inherit; }
         </button>
         <div class="who-select-menu" id="whoSelectMenu"></div>
       </div>
-      <div class="gate-pick-tip">进入需密码验证，防止他人误改数据 · 内置成员初始密码 <b>sb2026</b>，登录后可在「我的」修改</div>
+      <div class="gate-pick-tip">进入需密码验证 · 密码由服务器校验并记录错误次数，连续输错 5 次锁定 15 分钟 · 忘记密码请联系主管重置</div>
     </div>
 
     <section class="gate-intro">
@@ -472,7 +472,7 @@ button { font-family: inherit; }
       <div class="intro-block">
         <div class="intro-label">使用步骤</div>
         <ol class="steps">
-          <li><div><b>选择身份并输入密码</b><p>首页下拉选择自己的身份，输入该身份密码校验通过后进入工作台。</p></div></li>
+          <li><div><b>选择身份并输入密码</b><p>首页下拉选择自己的身份，密码由服务器校验，通过后签发登录凭证进入工作台（7 天内免重复输入）。</p></div></li>
           <li><div><b>主管新建模号</b><p>登记部件名称、产品编号（必填）、材料、穴数、类型、模胚与开工日期。</p></div></li>
           <li><div><b>设计推进图纸</b><p>确认开工 → 推进设计图纸 → 整套设计完成或外发。</p></div></li>
           <li><div><b>采购/文员定外发</b><p>确认报价与外发工序，登记模胚、热流道、零件的外发与回厂状态。</p></div></li>
@@ -503,7 +503,7 @@ button { font-family: inherit; }
       <div class="addr-map" id="addrMap"></div>
     </div>
 
-    <div class="gate-foot">数据云端协同 · 免费部署 · 进入需身份密码验证</div>
+    <div class="gate-foot">数据云端协同 · 服务端 token 鉴权 · 密码不入库不落前端</div>
   </div>
 </div>
 
@@ -535,6 +535,8 @@ button { font-family: inherit; }
 <main class="wrap" id="view"></main>
 
 <div class="foot" id="foot"></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/bundle.js"></script>
 <script>
