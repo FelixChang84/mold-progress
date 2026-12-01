@@ -1,7 +1,7 @@
 {
-  "updatedAt": "2026-12-01T08:56:36.282Z",
+  "updatedAt": "2026-12-01T08:56:42.971Z",
   "updatedBy": "唐明姚",
-  "action": "add",
+  "action": "update",
   "target": "小程序测试-待删",
   "count": 20,
   "suppliers": [
@@ -262,7 +262,7 @@
       "phone": "",
       "email": "",
       "addr": "",
-      "lead": 3,
+      "lead": 6,
       "on": true
     }
   ]
