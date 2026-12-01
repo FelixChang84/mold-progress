@@ -1,22 +1,35 @@
-/* 松宝工模部 · 模号进度协同 —— 网页工作台前端逻辑
- * 依赖 window.store（bundle.js 暴露），负责数据渲染与交互。
+/* 松宝工模部 · 模号进度协同 —— 网页工作台（全屏 SPA）
+ * 依赖 window.store（bundle.js 暴露），实现 4 个主视图 + 详情 + 全部操作。
  */
 (function () {
+  'use strict';
   var store = window.store;
   if (!store) { console.error('store 未加载'); return; }
-  store.bootstrap();
 
+  /* ================= 常量 ================= */
+  var CAV = ['1×2', '1×4', '1×8'];
+  var BASE = ['2530', '3035', '3540', '4045'];
+  var MAT = ['ABS', 'PP', 'PE', 'POM', 'PC', 'PA', 'PMMA'];
+  var TPL = [{ v: 'A', n: '新开模' }, { v: 'B', n: '外发开模' }, { v: 'C', n: '共用改制' }];
+  var PROC_SUP_CAT = { Z1: ['cnc', 'other'], Z2: ['cnc', 'other'], Z3: ['cnc'], Z4: ['cnc'], Z5: ['wire'], Z6: ['wire'], Z7: ['other'] };
+
+  /* ================= 工具 ================= */
   function $(id) { return document.getElementById(id); }
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function fmtDate(d) {
+    var wd = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 · 星期' + wd;
+  }
 
-  /* ---- toast ---- */
+  /* ================= toast ================= */
   var toastTimer = null;
   function toast(msg, type) {
     var el = $('toast');
+    if (!el) return;
     el.textContent = msg;
     el.className = 'toast show' + (type === 'err' ? ' toast-err' : '');
     clearTimeout(toastTimer);
@@ -26,246 +39,794 @@
     toast((e.detail && e.detail.title) || '已同步');
   });
 
-  /* ---- 渲染：六段流程 ---- */
-  function renderStages(stages) {
-    var rail = $('rail'), rl = $('rlabels');
-    rail.innerHTML = ''; rl.innerHTML = '';
-    stages.forEach(function (s, i) {
-      var seg = document.createElement('div'); seg.className = 'rseg';
-      if (i > 0) { var l = document.createElement('div'); l.className = 'rl-line rl-l'; seg.appendChild(l); }
-      if (i < stages.length - 1) { var r = document.createElement('div'); r.className = 'rl-line rl-r'; seg.appendChild(r); }
-      var dot = document.createElement('div');
-      dot.className = 'rdot ' + (s.pct >= 100 ? 'rdot-done' : (s.count > 0 ? 'rdot-doing' : ''));
-      seg.appendChild(dot);
-      rail.appendChild(seg);
-      var lb = document.createElement('div'); lb.className = 'rl';
-      lb.innerHTML = '<div class="rl-nm">' + esc(s.name) + '</div><div class="rl-ct num">' + s.count + '</div>';
-      rl.appendChild(lb);
+  /* ================= 弹层：sheet（动作面板/选择） ================= */
+  function openSheet(title, items) {
+    var mask = document.createElement('div');
+    mask.className = 'sheet-mask';
+    var sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    var html = title ? '<div class="sheet-hd">' + esc(title) + '</div>' : '';
+    items.forEach(function (it) {
+      if (it === 'CANCEL') {
+        html += '<button class="sheet-it sheet-cancel" data-cancel>取消</button>';
+      } else {
+        html += '<button class="sheet-it' + (it.danger ? ' danger' : '') + '" data-i="' + items.indexOf(it) + '">' + esc(it.label) + '</button>';
+      }
     });
-  }
-
-  /* ---- 渲染：角色卡 ---- */
-  function renderRoles(roles, curId) {
-    var el = $('roles');
-    el.innerHTML = '';
-    roles.forEach(function (r) {
-      var c = document.createElement('div');
-      c.className = 'role' + (r.id === curId ? ' role-on' : '');
-      c.innerHTML =
-        '<div class="role-hd">' +
-          '<div class="role-av" style="background:' + r.color + '">' + r.initial + '</div>' +
-          '<div class="grow" style="margin-left:7px">' +
-            '<div class="role-nm">' + esc(r.role) + '</div><div class="role-n2">' + esc(r.name) + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="role-ft">' +
-          '<div class="role-ct num">' + r.todo + '</div><div class="role-cl">待办</div>' +
-          (r.over > 0 ? '<div class="role-ov num">' + r.over + ' 逾期</div>' : '') +
-        '</div>' +
-        '<div class="role-sc">' + esc(r.scope) + '</div>';
-      c.onclick = function () { switchRole(r.id); };
-      el.appendChild(c);
-    });
-  }
-
-  /* ---- 渲染：供应 ---- */
-  function renderSupply(sum) {
-    var el = $('supply');
-    el.innerHTML = '';
-    var items = [
-      { ic: '胚', cls: 'ic-base', name: '模胚', main: (sum.baseN || 0) + ' 套', sub: '整体外发', pct: sum.basePct || 0 },
-      { ic: '热', cls: 'ic-hr', name: '热流道', main: (sum.hrN || 0) + ' 套', sub: '整体外发', pct: sum.hrPct || 0 },
-      { ic: '件', cls: 'ic-part', name: '零件', main: (sum.partN || 0) + ' 件', sub: (sum.outN || 0) + ' 件外发', pct: sum.partPct || 0 }
-    ];
-    items.forEach(function (s) {
-      var c = document.createElement('div'); c.className = 'supi';
-      c.innerHTML =
-        '<div class="sup-ic ' + s.cls + '">' + s.ic + '</div>' +
-        '<div class="sup-nm">' + s.name + '</div>' +
-        '<div class="sup-vl num">' + s.main + '</div>' +
-        '<div class="sup-sb">' + s.sub + '</div>' +
-        '<div class="bar bar-sm"><div class="bar-fill" style="width:' + s.pct + '%"></div></div>' +
-        '<div class="sup-pc num">' + s.pct + '%</div>';
-      el.appendChild(c);
-    });
-  }
-
-  /* ---- 渲染：七道工序 ---- */
-  function renderProcs(procs) {
-    var el = $('procs');
-    el.innerHTML = '';
-    procs.forEach(function (p) {
-      var c = document.createElement('div'); c.className = 'pr';
-      c.innerHTML =
-        '<div class="pr-pct num">' + p.pct + '</div>' +
-        '<div class="pr-bar"><div class="pr-fill ' + (p.blk ? 'pstep-blk' : '') + '" style="height:' + p.pct + '%"></div></div>' +
-        '<div class="pr-nm">' + esc(p.short) + '</div>' +
-        '<div class="pr-n num">' + p.done + '/' + p.total + '</div>';
-      el.appendChild(c);
-    });
-  }
-
-  /* ---- 渲染：在制模具 ---- */
-  function renderMolds(molds) {
-    var el = $('molds');
-    el.innerHTML = '';
-    if (!molds.length) {
-      el.innerHTML = '<div class="empty">还没有模号，点上方「新建模号」开始</div>';
-      return;
+    sheet.innerHTML = html;
+    document.body.appendChild(mask);
+    document.body.appendChild(sheet);
+    function close() {
+      mask.classList.remove('show'); sheet.classList.remove('show');
+      setTimeout(function () { mask.remove(); sheet.remove(); }, 220);
     }
-    molds.forEach(function (m) {
-      var c = document.createElement('div'); c.className = 'mcard';
-      c.innerHTML =
-        '<div style="display:flex;align-items:center;justify-content:space-between">' +
-          '<div><span class="mc-no mono">' + esc(m.no) + '</span><span class="mc-part">' + esc(m.part || '') + '</span></div>' +
-          '<div class="tag ' + m.stCls + '">' + esc(m.stText) + '</div>' +
-        '</div>' +
-        '<div class="mc-meta"><span>' + esc(m.curStage || '') + '</span><span>' + esc(m.startTxt || '') + (m.t0Txt ? ' → ' + esc(m.t0Txt) : '') + '</span></div>' +
-        '<div class="bar" style="margin-top:7px"><div class="' + (m.barCls || 'bar-fill') + '" style="width:' + m.pct + '%"></div></div>' +
-        '<div style="display:flex;justify-content:space-between;margin-top:4px"><span class="tiny" style="font-size:10px;color:#9AA0A8">' + (m.blk ? '阻塞：' + esc(m.blkAt || '') : (m.over ? '有逾期' : '')) + '</span><span class="mc-pct num">' + m.pct + '%</span></div>';
-      el.appendChild(c);
+    mask.onclick = close;
+    sheet.querySelectorAll('[data-cancel]').forEach(function (b) { b.onclick = close; });
+    sheet.querySelectorAll('[data-i]').forEach(function (b) {
+      b.onclick = function () {
+        var it = items[Number(b.getAttribute('data-i'))];
+        close();
+        if (it && it.onClick) it.onClick();
+      };
     });
+    requestAnimationFrame(function () { mask.classList.add('show'); sheet.classList.add('show'); });
+  }
+  function pickSheet(title, options) {
+    // options: [{label, onClick}] 简写
+    openSheet(title, options);
   }
 
-  /* ---- 渲染：告警 ---- */
-  function renderAlerts(molds) {
-    var el = $('alerts');
-    el.innerHTML = '';
-    var items = [];
-    molds.forEach(function (m) {
-      if (m.blk) items.push({ color: '#D64545', t: m.no + ' 存在阻塞工序', v: m.blkAt || '后续工序挂起' });
-      else if (m.over) items.push({ color: '#E9A23B', t: m.no + ' 存在逾期节点', v: '请及时跟进' });
-    });
-    if (!items.length) {
-      el.innerHTML = '<div class="empty">当前没有需要特别盯的事项</div>';
-      return;
+  /* ================= 弹层：modal（表单） ================= */
+  function openModal(opt) {
+    var mask = document.createElement('div');
+    mask.className = 'mask';
+    var modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML =
+      '<div class="modal-hd"><span>' + esc(opt.title || '') + '</span><span class="modal-x" data-x>×</span></div>' +
+      '<div class="modal-bd">' + (opt.body || '') + '</div>' +
+      (opt.actions !== false
+        ? '<div class="modal-ft"><button class="btn btn-line" data-cancel>' + esc(opt.cancelText || '取消') + '</button>' +
+          '<button class="btn btn-pri" data-ok>' + esc(opt.okText || '确定') + '</button></div>'
+        : '');
+    document.body.appendChild(mask);
+    document.body.appendChild(modal);
+    function close() {
+      mask.classList.remove('show'); modal.classList.remove('show');
+      setTimeout(function () { mask.remove(); modal.remove(); }, 200);
     }
-    items.slice(0, 6).forEach(function (a) {
-      var c = document.createElement('div'); c.className = 'al';
-      c.innerHTML = '<div class="al-d" style="background:' + a.color + '"></div><div class="al-t">' + esc(a.t) + '</div><div class="al-v">' + esc(a.v) + '</div>';
-      el.appendChild(c);
-    });
+    mask.onclick = function () { if (opt.maskClose !== false) close(); };
+    var x = modal.querySelector('[data-x]'); if (x) x.onclick = close;
+    var c = modal.querySelector('[data-cancel]'); if (c) c.onclick = close;
+    var ok = modal.querySelector('[data-ok]');
+    if (ok) ok.onclick = function () {
+      if (opt.onOk) { var r = opt.onOk(modal); if (r === false) return; }
+      close();
+    };
+    requestAnimationFrame(function () { mask.classList.add('show'); modal.classList.add('show'); });
+    return modal;
   }
 
-  /* ---- 主渲染 ---- */
+  /* ================= 路由 ================= */
+  var cur = { view: 'workbench', no: '' };
+  function go(view, no) {
+    cur.view = view; cur.no = no || '';
+    render();
+    window.scrollTo(0, 0);
+    try {
+      if (view === 'detail') location.hash = 'detail/' + encodeURIComponent(no);
+      else location.hash = view;
+    } catch (e) {}
+  }
+  function parseHash() {
+    var h = (location.hash || '').replace(/^#\/?/, '');
+    if (h.indexOf('detail/') === 0) { cur.view = 'detail'; cur.no = decodeURIComponent(h.slice(7)); }
+    else if (['workbench', 'molds', 'supply', 'mine'].indexOf(h) >= 0) cur.view = h;
+  }
+
+  /* ================= 权限 ================= */
+  function can(act) {
+    var r = store.canDo(act);
+    if (r.ok) return true;
+    toast('「' + (r.label || act) + '」由' + r.text + '负责，当前身份无权限', 'err');
+    return false;
+  }
+  function canSee(act) { return store.canDo(act).ok; }
+
+  /* ================= 主渲染 ================= */
   function render() {
+    renderTopbar();
+    var view = $('view');
+    if (cur.view === 'workbench') view.innerHTML = vWorkbench();
+    else if (cur.view === 'molds') view.innerHTML = vMolds();
+    else if (cur.view === 'supply') view.innerHTML = vSupply();
+    else if (cur.view === 'mine') view.innerHTML = vMine();
+    else if (cur.view === 'detail') view.innerHTML = vDetail(cur.no);
+    $('foot').textContent = '云端协同 · ' + store.members().length + ' 人 · ' + store.listMolds().length + ' 套模';
+  }
+
+  function renderTopbar() {
+    var user = store.getUser();
+    var ci = store.cloudInfo();
+    var av = $('whoAv'), n = $('whoN'), r = $('whoR');
+    av.textContent = (user.name || '?').slice(0, 1);
+    av.style.background = user.color || '#1B5FBE';
+    n.textContent = user.name;
+    r.textContent = user.groupName || user.role || '';
+    var dot = $('cloudDot'), t = $('cloudT'), pill = $('cloudPill');
+    pill.className = 'cloud-pill' + (ci.status === 'on' ? ' on' : (ci.status === 'error' ? ' error' : ''));
+    t.textContent = ci.status === 'on' ? ('已同步云端' + (ci.at ? ' · ' + ci.at : '')) : (ci.statusText || '本机存档');
+    $('cntMolds').textContent = store.listMolds().length;
+    document.querySelectorAll('.tab').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-view') === (cur.view === 'detail' ? 'molds' : cur.view));
+    });
+  }
+
+  /* ================= 视图：工作台 ================= */
+  function vWorkbench() {
     var user = store.getUser();
     var ov = store.overview();
     var my = store.myStat(user.id);
-    var ci = store.cloudInfo();
     var nodes = store.myNodes(user.id, true);
-    var molds = store.listMolds();
+    var h = '';
 
-    $('brandTag').textContent = store.scopeOf(user.id).short || '全部模号';
+    // Hero
+    h += '<div class="hero">';
+    h += '<div class="hero-top"><div><div class="hero-t">模号进度协同</div><div class="hero-d">' + fmtDate(new Date()) + ' · ' + esc(user.groupName || '') + '</div></div></div>';
+    h += '<div class="hero-k">';
+    h += '<div class="hk"><div class="hk-v num">' + ov.avg + '<span class="hk-u">%</span></div><div class="hk-l">平均进度</div></div><div class="hk-sep"></div>';
+    h += '<div class="hk"><div class="hk-v num">' + ov.running + '</div><div class="hk-l">在制套数</div></div><div class="hk-sep"></div>';
+    h += '<div class="hk"><div class="hk-v num">' + ov.blkCount + '</div><div class="hk-l">阻塞模具</div></div>';
+    h += '</div>';
+    h += '<div class="quick">';
+    h += '<div class="qk" data-action="create">＋ 新建模号</div>';
+    h += '<div class="qk" data-action="go" data-view="molds">查看模具</div>';
+    h += '<div class="qk" data-action="go" data-view="supply">供应明细</div>';
+    h += '<div class="qk" data-action="go" data-view="mine">协作成员</div>';
+    h += '</div></div>';
 
-    var dot = $('clDot');
-    dot.style.background = ci.status === 'on' ? 'var(--ok)' : (ci.status === 'error' ? 'var(--er)' : '#D8DCE2');
-    $('clT').textContent = ci.status === 'on' ? ('已同步云端' + (ci.at ? ' · ' + ci.at : '')) : ci.statusText;
-    $('clGo').textContent = ci.status === 'on' ? '云端' : '本地';
-
-    var d = new Date();
-    var wd = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
-    $('todayTxt').textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 · 星期' + wd;
-
-    $('idpAv').textContent = (user.name || '?').slice(0, 1);
-    $('idpAv').style.background = user.color || '#1B5FBE';
-    $('idpN').textContent = user.name;
-    $('idpR').textContent = user.groupName || user.role || '';
-
-    $('avgV').innerHTML = ov.avg + '<text class="hk-u">%</text>';
-    $('runV').textContent = ov.running;
-    $('blkV').textContent = ov.blkCount;
-
-    $('myTitle').textContent = '我的本职 · ' + (user.groupName || user.role || '');
-    $('mySub').textContent = '待办 ' + my.todo + ' 项 · 逾期 ' + my.over + ' 项';
-    $('mkTodo').textContent = my.todo;
-    $('mkOver').textContent = my.over;
-    $('mkDone').textContent = my.done;
-    $('mkRate').textContent = my.ontime + '%';
-
-    var tEl = $('myTodos');
-    tEl.innerHTML = '';
+    // 我的本职
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">我的本职 · ' + esc(user.groupName || user.role || '') + '</div><div class="card-sub">待办 ' + my.todo + ' · 逾期 ' + my.over + ' · 完成率 ' + my.ontime + '%</div></div><div class="card-bd">';
     if (!nodes.length) {
-      tEl.innerHTML = '<div class="empty">当前身份没有待办事项</div>';
+      h += '<div class="empty">当前身份没有待办事项</div>';
     } else {
       nodes.slice(0, 6).forEach(function (n) {
-        var div = document.createElement('div');
-        div.className = 'todo';
-        div.style.cursor = 'pointer';
-        div.innerHTML =
-          '<div class="dot ' + n.dotCls + '"></div>' +
-          '<div class="grow" style="margin-left:7px">' +
-            '<div><span class="mono td-no">' + esc(n.no) + '</span> <span class="td-nm">' + esc(n.name) + '</span></div>' +
-          '</div>' +
-          '<div class="td-r"><div class="tiny">' + esc(n.planTxt) + '</div>' +
-            '<div class="tag ' + n.stCls + '">' + esc(n.stText) + (n.over ? '·逾期' : '') + '</div></div>';
-        div.onclick = function () { tapNode(n.key); };
-        tEl.appendChild(div);
+        h += '<div class="todo" data-action="task" data-key="' + esc(n.key) + '">';
+        h += '<span class="dot ' + n.dotCls + '"></span>';
+        h += '<div class="grow"><div><span class="mono" style="font-weight:700">' + esc(n.no) + '</span> <span style="color:var(--txt3)">' + esc(n.name) + '</span></div></div>';
+        h += '<div style="text-align:right"><div class="tiny mut">' + esc(n.planTxt) + '</div><span class="tag ' + n.stCls + '">' + esc(n.stText) + (n.over ? '·逾期' : '') + '</span></div>';
+        h += '</div>';
       });
     }
+    h += '</div></div>';
 
-    renderStages(ov.stages);
-    renderRoles(ov.roles, user.id);
-    renderSupply(ov.supply.sum);
-    renderProcs(ov.procs);
-    renderMolds(molds);
-    renderAlerts(molds);
+    // 六段流程
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">全流程</div><div class="card-sub">按角色先后 · 数字为该段停留套数</div></div>';
+    h += '<div class="rail">';
+    ov.stages.forEach(function (s, i) {
+      h += '<div class="rseg"><div class="rdot ' + (s.pct >= 100 ? 'rdot-done' : (s.count > 0 ? 'rdot-doing' : '')) + '"></div></div>';
+    });
+    h += '</div><div class="rlabels">';
+    ov.stages.forEach(function (s) {
+      h += '<div class="rl"><div class="rl-nm">' + esc(s.name) + '</div><div class="rl-ct num">' + s.count + '</div></div>';
+    });
+    h += '</div></div>';
 
-    $('foot').textContent = '云端协同 · ' + store.members().length + ' 人 · ' + molds.length + ' 套模';
+    // 角色分工
+    h += '<div class="sec-hd"><div class="card-ttl">角色分工</div><div class="card-sub">点卡片切换身份</div></div><div class="roles">';
+    ov.roles.forEach(function (r) {
+      h += '<div class="role' + (r.id === user.id ? ' on' : '') + '" data-action="pick-role" data-id="' + esc(r.id) + '">';
+      h += '<div class="role-hd"><div class="role-av" style="background:' + r.color + '">' + r.initial + '</div><div class="grow" style="margin-left:7px"><div class="role-nm">' + esc(r.role) + '</div><div class="role-n2">' + esc(r.name) + '</div></div></div>';
+      h += '<div class="role-ft"><div class="role-ct num">' + r.todo + '</div><div class="role-cl">待办</div>' + (r.over > 0 ? '<div class="role-ov num">' + r.over + ' 逾期</div>' : '') + '</div>';
+      h += '<div class="role-sc">' + esc(r.scope) + '</div></div>';
+    });
+    h += '</div>';
+
+    // 供应
+    var S = ov.supply.sum;
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">供应与加工</div><div class="card-sub" style="cursor:pointer" data-action="go" data-view="supply">明细 ›</div></div><div class="card-bd"><div class="sup">';
+    h += supCard('胚', 'ic-base', '模胚', S.baseN + ' 单', '整体外发 · 在途 ' + S.baseRun, S.basePct);
+    h += supCard('热', 'ic-hr', '热流道', S.hrN + ' 单', '整体外发 · 在途 ' + S.hrRun, S.hrPct);
+    h += supCard('件', 'ic-part', '零件', S.partN + ' 件', '本厂 ' + S.ownN + ' · 外发 ' + S.outN, S.partPct);
+    h += '</div></div></div>';
+
+    // 七道工序
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">零件七道工序</div><div class="card-sub">左→右 · 柱高为完成率 %</div></div><div class="card-bd"><div class="procs">';
+    ov.procs.forEach(function (p) {
+      h += '<div class="pr"><div class="pr-pct num">' + p.pct + '</div><div class="pr-bar"><div class="pr-fill ' + (p.blk ? 'pstep-blk' : '') + '" style="height:' + p.pct + '%"></div></div><div class="pr-nm">' + esc(p.short) + '</div><div class="pr-n num">' + p.done + '/' + p.total + '</div></div>';
+    });
+    h += '</div></div></div>';
+
+    // 在制模具
+    var molds = ov.molds.slice().sort(function (a, b) {
+      if ((b.blk > 0) !== (a.blk > 0)) return (b.blk > 0) ? 1 : -1;
+      if ((b.over > 0) !== (a.over > 0)) return (b.over > 0) ? 1 : -1;
+      return b.pct - a.pct;
+    });
+    h += '<div class="sec-hd"><div class="card-ttl">在制模具</div><div class="card-sub">共 ' + molds.length + ' 套 ›</div></div><div class="mlist">';
+    molds.slice(0, 8).forEach(function (m) {
+      h += mrow(m);
+    });
+    h += '</div>';
+
+    // 告警
+    var alerts = [];
+    ov.molds.forEach(function (m) {
+      if (m.blk) alerts.push({ c: '#D64545', t: m.no + ' 存在阻塞工序', v: m.blkAt || '后续工序挂起' });
+      else if (m.over) alerts.push({ c: '#E9A23B', t: m.no + ' 存在逾期节点', v: '请及时跟进' });
+    });
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">需要盯的事</div><div class="card-sub">自动巡检</div></div><div class="card-bd">';
+    if (!alerts.length) h += '<div class="empty">当前没有需要特别盯的事项</div>';
+    else alerts.slice(0, 6).forEach(function (a) {
+      h += '<div class="al"><div class="al-d" style="background:' + a.c + '"></div><div class="al-t">' + esc(a.t) + '</div><div class="al-v">' + esc(a.v) + '</div></div>';
+    });
+    h += '</div></div>';
+
+    return h;
+  }
+  function supCard(ic, cls, name, main, sub, pct) {
+    return '<div class="supi"><div class="sup-ic ' + cls + '">' + ic + '</div><div class="sup-nm">' + esc(name) + '</div><div class="sup-vl num">' + esc(main) + '</div><div class="sup-sb">' + esc(sub) + '</div><div class="bar bar-sm"><div class="bar-fill" style="width:' + pct + '%"></div></div><div class="sup-pc num">' + pct + '%</div></div>';
+  }
+  function mrow(m) {
+    return '<div class="mrow" data-action="open-mold" data-no="' + esc(m.no) + '">' +
+      '<div class="grow"><div class="mrow-no">' + esc(m.no) + '</div><div class="mrow-part">' + esc(m.part) + ' · ' + esc(m.prod) + ' · ' + esc(m.cav) + '</div></div>' +
+      '<div class="mrow-bar"><div class="bar"><div class="' + (m.barCls || 'bar-fill') + '" style="width:' + m.pct + '%"></div></div></div>' +
+      '<div class="mrow-pct num">' + m.pct + '%</div>' +
+      '<span class="tag ' + m.stCls + ' mrow-tag">' + esc(m.stText) + '</span></div>';
   }
 
-  /* ---- 交互：推进待办 ---- */
-  function tapNode(key) {
-    var r = store.updateTask(key);
-    if (r && r.ok) { render(); }
-    else { toast((r && r.msg) || '操作失败', 'err'); render(); }
+  /* ================= 视图：模具列表 ================= */
+  function vMolds() {
+    var groups = store.groups();
+    var h = '<div class="sec-hd"><div class="card-ttl">全部模具</div><button class="btn btn-pri btn-sm" data-action="create">＋ 新建模号</button></div>';
+    if (!groups.length) { h += '<div class="card"><div class="empty">还没有模号，点「新建模号」开始</div></div>'; return h; }
+    groups.forEach(function (g) {
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">' + esc(g.prod) + '</div><div class="card-sub">' + esc(g.partTxt) + ' · 平均 ' + g.pct + '%</div></div><div class="card-bd"><div class="mlist">';
+      g.list.forEach(function (m) { h += mrow(m); });
+      h += '</div></div></div>';
+    });
+    return h;
   }
 
-  /* ---- 交互：角色切换 ---- */
-  function switchRole(id) {
-    store.setUser(id);
-    render();
+  /* ================= 视图：模具详情 ================= */
+  function vDetail(no) {
+    var d = store.getMold(no);
+    if (!d) return '<div class="card"><div class="empty">模号不存在</div></div>';
+    var st = d.stat, user = store.getUser();
+    var h = '';
+
+    // 头部
+    h += '<div class="dhead"><div class="dhead-l">';
+    h += '<span class="back" data-action="back">‹ 返回</span>';
+    h += '<div><div class="dhead-no">' + esc(st.no) + '</div><div class="dhead-part">' + esc(st.part) + ' · ' + esc(st.prod) + '</div></div>';
+    h += '<span class="tag ' + st.stCls + '">' + esc(st.stText) + '</span>';
+    h += '</div><div style="display:flex;gap:8px;flex-wrap:wrap">';
+    if (canSee('editInfo')) h += '<button class="btn btn-line btn-sm" data-action="edit" data-no="' + esc(no) + '">编辑档案</button>';
+    h += '<button class="btn btn-line btn-sm" data-action="rev" data-no="' + esc(no) + '">修模 R' + (d.rev || 0) + '</button>';
+    if (canSee('intake')) h += '<button class="btn btn-line btn-sm" data-action="add-part" data-no="' + esc(no) + '">补录零件</button>';
+    h += '</div></div>';
+
+    h += '<div class="meta" style="margin-bottom:16px">';
+    h += '<span class="chip"><b>类型</b> ' + esc(st.tplName) + '</span>';
+    h += '<span class="chip"><b>材料</b> ' + esc(st.mat) + '</span>';
+    h += '<span class="chip"><b>穴数</b> ' + esc(st.cav) + '</span>';
+    h += '<span class="chip"><b>模胚</b> ' + esc(st.base) + '</span>';
+    h += '<span class="chip"><b>开工</b> ' + esc(st.startTxt) + '</span>';
+    h += '<span class="chip"><b>T0</b> ' + esc(st.t0Txt) + '</span>';
+    if (st.note) h += '<span class="chip">' + esc(st.note) + '</span>';
+    h += '</div>';
+
+    // 总进度
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-bd">';
+    h += '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span class="card-ttl">整体进度</span><span class="num" style="font-weight:800;font-size:18px">' + st.pct + '%</span></div>';
+    h += '<div class="bar" style="height:12px"><div class="' + (st.barCls || 'bar-fill') + '" style="width:' + st.pct + '%"></div></div>';
+    h += '<div class="tiny mut" style="margin-top:8px">' + (st.blk ? '阻塞：' + esc(st.blkAt) : (st.curStage ? '当前阶段：' + esc(st.curStage) + ' · ' + esc(st.curRole) : '')) + '</div>';
+    h += '</div></div>';
+
+    h += '<div class="dgrid">';
+
+    // 左列：六段流程 + 设计 + 模胚/热流道
+    h += '<div>';
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">六段流程</div><div class="card-sub">S1/S3 可点击确认</div></div><div class="card-bd"><div class="stage-list">';
+    st.stages.forEach(function (s, i) {
+      var clickable = (s.code === 'S1' || s.code === 'S3');
+      h += '<div class="stage' + (clickable ? '' : '') + '" ' + (clickable ? 'data-action="stage" data-code="' + s.code + '" data-no="' + esc(no) + '" style="cursor:pointer"' : '') + '>';
+      h += '<div class="stage-idx ' + s.st + '">' + s.num + '</div>';
+      h += '<div class="stage-nm">' + esc(s.name) + '</div>';
+      h += '<div class="stage-role">' + esc(s.role) + '</div>';
+      h += '<span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span>';
+      h += '<div class="stage-pct num">' + s.pct + '%</div>';
+      h += '</div>';
+    });
+    h += '</div></div></div>';
+
+    // 设计
+    var ds = store.designOf(no);
+    if (ds) {
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">设计图纸</div><div class="card-sub">' + esc(ds.outText) + (ds.sup ? ' · ' + esc(ds.sup) : '') + '</div></div><div class="card-bd">';
+      ds.nodes.forEach(function (n) {
+        h += '<div class="node" data-action="task" data-key="' + esc(n.key) + '">';
+        h += '<span class="node-dot ' + n.dotCls + '"></span><div class="node-name">' + esc(n.name) + '</div>';
+        h += '<div class="node-meta">' + esc(n.planTxt) + '</div><span class="tag ' + n.stCls + '">' + esc(n.stText) + '</span></div>';
+      });
+      h += '<div style="display:flex;gap:8px;margin-top:12px">';
+      if (canSee('design')) {
+        h += '<button class="btn ' + (ds.done ? 'btn-line' : 'btn-pri') + ' btn-sm" data-action="design-done" data-no="' + esc(no) + '">' + (ds.done ? '撤回整套完成' : '整套设计完成') + '</button>';
+        h += '<button class="btn btn-line btn-sm" data-action="design-out" data-no="' + esc(no) + '">' + (ds.out ? '改本厂设计' : '设计外发') + '</button>';
+      }
+      h += '</div></div></div>';
+    }
+
+    // 模胚
+    if (d.base) {
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">模胚</div><div class="card-sub">' + esc(d.base.sup) + ' · ' + esc(d.base.spec) + ' · ' + esc(d.base.stText) + '</div></div><div class="card-bd">';
+      d.base.nodes.forEach(function (n) {
+        h += '<div class="node" data-action="task" data-key="' + esc(n.key) + '">';
+        h += '<span class="node-dot ' + n.dotCls + '"></span><div class="node-name">' + esc(n.name) + '</div>';
+        h += '<div class="node-meta">' + esc(n.planTxt) + '</div><span class="tag ' + n.stCls + '">' + esc(n.stText) + '</span></div>';
+      });
+      h += '</div></div>';
+    }
+    // 热流道
+    if (d.hr) {
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">热流道</div><div class="card-sub">' + esc(d.hr.sup) + ' · ' + esc(d.hr.stText) + '</div></div><div class="card-bd">';
+      d.hr.nodes.forEach(function (n) {
+        h += '<div class="node" data-action="task" data-key="' + esc(n.key) + '">';
+        h += '<span class="node-dot ' + n.dotCls + '"></span><div class="node-name">' + esc(n.name) + '</div>';
+        h += '<div class="node-meta">' + esc(n.planTxt) + '</div><span class="tag ' + n.stCls + '">' + esc(n.stText) + '</span></div>';
+      });
+      h += '</div></div>';
+    }
+
+    h += '</div>'; // 左列结束
+
+    // 右列：零件工序
+    h += '<div>';
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">零件与工序</div><div class="card-sub">点击工序推进状态</div></div><div class="card-bd">';
+    d.parts.forEach(function (p) {
+      h += '<div class="part-block">';
+      h += '<div class="part-hd"><span class="part-nm">' + esc(p.name) + (p.keyPart ? ' <span class="tiny" style="color:var(--pri)">关键件</span>' : '') + '</span><span class="tag ' + (p.pct >= 100 ? 'st-done' : (p.blk ? 'st-blk' : 'st-run')) + '">' + p.pct + '%</span></div>';
+      h += '<div class="tiny mut" style="margin-bottom:8px">' + esc(p.modeText) + (p.supOut ? ' · ' + esc(p.supOut) : '') + ' · ' + p.done + '/' + p.procs.length + ' 道完成</div>';
+      p.procs.forEach(function (pr) {
+        h += '<div class="proc-row" data-action="task" data-key="' + esc(pr.key) + '">';
+        h += '<span class="proc-code">' + esc(pr.code) + '</span>';
+        h += '<span class="dot ' + pr.dotCls + '"></span>';
+        h += '<span class="proc-name">' + esc(pr.name) + '</span>';
+        if (pr.mode === 'out') h += '<span class="tag st-wn" style="font-size:10px">外发</span>';
+        if (pr.flow) h += '<span class="tag st-done" style="font-size:10px">已流转</span>';
+        h += '<span class="tag ' + pr.stCls + '">' + esc(pr.stText) + '</span>';
+        h += '</div>';
+      });
+      h += '</div>';
+    });
+    h += '</div></div>';
+
+    // 齐套 / 装配
+    if (d.asm) {
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">齐套与装配</div><div class="card-sub">钳工组长跟踪</div></div><div class="card-bd">';
+      h += '<div class="tiny mut" style="margin-bottom:8px">' + esc(d.asm.backTxt) + ' · ' + esc(d.asm.asmTxt) + '</div>';
+      d.asm.rows.forEach(function (r) {
+        h += '<div class="node" style="cursor:default"><div class="node-name">' + esc(r.name) + '</div>';
+        h += '<span class="tag ' + (r.backDone ? 'st-done' : 'st-wait') + '">' + (r.backDone ? '已回厂' : '未回齐') + '</span>';
+        h += '<span class="tag ' + (r.asmDone ? 'st-done' : 'st-wait') + '">' + (r.asmDone ? '已装配' : '待装配') + '</span></div>';
+      });
+      h += '</div></div>';
+    }
+
+    h += '</div>'; // 右列结束
+    h += '</div>'; // dgrid 结束
+
+    // 流水
+    h += '<div class="card" style="margin-top:16px"><div class="card-hd"><div class="card-ttl">最近流水</div><div class="card-sub">最近 10 条</div></div><div class="card-bd">';
+    if (!d.logs.length) h += '<div class="empty">暂无记录</div>';
+    else {
+      h += '<div class="stage-list">';
+      d.logs.forEach(function (l) {
+        h += '<div class="stage"><div class="stage-nm" style="font-weight:500;font-size:13px">' + esc(l.name) + '</div>' +
+          (l.from && l.to ? '<span class="tag st-run" style="font-size:10px">' + esc(l.from) + ' → ' + esc(l.to) + '</span>' : '') +
+          '<div class="stage-role">' + esc(l.by) + ' · ' + esc(l.at) + '</div></div>';
+      });
+      h += '</div>';
+    }
+    h += '</div></div>';
+
+    return h;
   }
 
-  /* ---- 交互：建号 ---- */
+  /* ================= 视图：供应 ================= */
+  function vSupply() {
+    var sp = store.supply();
+    var h = '';
+    h += '<div class="sec-hd"><div class="card-ttl">供应与加工</div></div>';
+
+    // 模胚
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">模胚 · 整体外发</div><div class="card-sub">' + sp.sum.baseN + ' 单 · 在途 ' + sp.sum.baseRun + ' · 超期 ' + sp.sum.baseOver + '</div></div><div class="card-bd">';
+    if (!sp.base.length) h += '<div class="empty">暂无模胚记录</div>';
+    else {
+      h += '<table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>规格</th><th>供应商</th><th>状态</th><th>预计回厂</th></tr></thead><tbody>';
+      sp.base.forEach(function (b) {
+        h += '<tr><td class="mono" style="font-weight:700">' + esc(b.no) + '</td><td>' + esc(b.part) + '</td><td>' + esc(b.spec) + '</td><td>' + esc(b.sup) + '</td><td><span class="tag ' + (b.st === 'done' ? 'st-done' : (b.overdue ? 'st-blk' : 'st-run')) + '">' + esc(b.stText) + '</span></td><td>' + esc(b.etaTxt) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '</div></div>';
+
+    // 热流道
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">热流道 · 整体外发</div><div class="card-sub">' + sp.sum.hrN + ' 单 · 在途 ' + sp.sum.hrRun + ' · 超期 ' + sp.sum.hrOver + '</div></div><div class="card-bd">';
+    if (!sp.hr.length) h += '<div class="empty">暂无热流道记录</div>';
+    else {
+      h += '<table class="tbl"><thead><tr><th>模号</th><th>部件</th><th>供应商</th><th>状态</th><th>预计到货</th></tr></thead><tbody>';
+      sp.hr.forEach(function (x) {
+        h += '<tr><td class="mono" style="font-weight:700">' + esc(x.no) + '</td><td>' + esc(x.part) + '</td><td>' + esc(x.sup) + '</td><td><span class="tag ' + (x.st === 'done' ? 'st-done' : (x.overdue ? 'st-blk' : 'st-run')) + '">' + esc(x.stText) + '</span></td><td>' + esc(x.etaTxt) + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '</div></div>';
+
+    // 零件
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">零件 · 七道工序</div><div class="card-sub">' + sp.sum.partN + ' 件 · 本厂 ' + sp.sum.ownN + ' · 外发 ' + sp.sum.outN + '</div></div><div class="card-bd">';
+    if (!sp.parts.length) h += '<div class="empty">暂无零件记录</div>';
+    else {
+      h += '<table class="tbl"><thead><tr><th>模号</th><th>零件</th><th>承接</th><th>进度</th><th>完成</th></tr></thead><tbody>';
+      sp.parts.forEach(function (p) {
+        h += '<tr><td class="mono" style="font-weight:700">' + esc(p.no) + '</td><td>' + esc(p.partName) + '</td><td><span class="tag ' + (p.mode === 'out' ? 'st-wn' : 'st-run') + '">' + esc(p.modeText) + '</span></td><td><div class="bar" style="width:120px"><div class="bar-fill" style="width:' + p.pct + '%"></div></div></td><td class="num">' + p.pct + '%</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '</div></div>';
+
+    // 供应商名录
+    var sups = store.suppliers();
+    h += '<div class="sec-hd"><div class="card-ttl">供应商名录</div>' + (canSee('supplier') ? '<button class="btn btn-line btn-sm" data-action="add-supplier">＋ 新增供应商</button>' : '') + '</div>';
+    sups.groups.forEach(function (g) {
+      h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">' + esc(g.name) + '</div><div class="card-sub">' + g.list.length + ' 家</div></div><div class="card-bd"><table class="tbl"><thead><tr><th>名称</th><th>联系人</th><th>电话</th><th>交期(天)</th><th>状态</th><th></th></tr></thead><tbody>';
+      g.list.forEach(function (s) {
+        h += '<tr><td style="font-weight:600">' + esc(s.name) + '</td><td>' + esc(s.contact) + '</td><td class="mono">' + esc(s.phone) + '</td><td class="num">' + s.lead + '</td><td><span class="tag ' + s.stCls + '">' + esc(s.stText) + '</span></td>';
+        h += '<td style="text-align:right">' + (canSee('supplier') ? '<button class="btn btn-line btn-sm" data-action="toggle-supplier" data-id="' + esc(s.id) + '">' + (s.on ? '停用' : '启用') + '</button>' : '') + '</td></tr>';
+      });
+      h += '</tbody></table></div></div>';
+    });
+
+    return h;
+  }
+
+  /* ================= 视图：我的 ================= */
+  function vMine() {
+    var user = store.getUser();
+    var caps = store.capsOf(user.id);
+    var mp = store.myPerm();
+    var h = '';
+
+    // 身份卡
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-bd" style="display:flex;align-items:center;gap:16px">';
+    h += '<div class="av" style="width:56px;height:56px;font-size:24px;background:' + (user.color || '#1B5FBE') + '">' + esc((user.name || '?').slice(0, 1)) + '</div>';
+    h += '<div class="grow"><div style="font-size:18px;font-weight:800">' + esc(user.name) + '</div><div class="tiny mut">' + esc(user.groupName || user.role || '') + ' · ' + esc(mp.scope || '') + '</div></div>';
+    h += '<button class="btn btn-line btn-sm" data-action="who">切换身份</button>';
+    h += '</div></div>';
+
+    // 权限
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">我的权限</div><div class="card-sub">能做的事</div></div><div class="card-bd"><div class="meta">';
+    caps.on.forEach(function (c) { h += '<span class="chip" style="background:var(--ok-soft);border-color:transparent;color:var(--ok)">' + esc(c.label) + '</span>'; });
+    h += '</div></div></div>';
+
+    // 协作成员
+    var members = store.members();
+    var q = store.quota();
+    h += '<div class="card" style="margin-bottom:16px"><div class="card-hd"><div class="card-ttl">协作成员</div><div class="card-sub">已用 ' + q.used + ' / ' + q.max + ' 名额</div></div><div class="card-bd">';
+    h += '<div style="display:flex;gap:8px;margin-bottom:14px">';
+    h += '<button class="btn btn-pri btn-sm" data-action="add-member">＋ 添加成员</button>';
+    h += '<button class="btn btn-line btn-sm" data-action="set-quota">调整名额</button>';
+    h += '</div>';
+    h += '<table class="tbl"><thead><tr><th>成员</th><th>岗位</th><th>职责</th><th></th></tr></thead><tbody>';
+    members.forEach(function (m) {
+      h += '<tr><td><span style="display:flex;align-items:center;gap:8px"><span class="av" style="width:26px;height:26px;font-size:12px;background:' + m.color + '">' + esc(m.name.slice(0, 1)) + '</span><span style="font-weight:600">' + esc(m.name) + '</span>' + (m.id === user.id ? '<span class="tag st-run" style="font-size:10px">当前</span>' : '') + '</span></td>';
+      h += '<td>' + esc(m.groupName) + '</td><td class="tiny mut">' + esc(m.duty || '') + '</td>';
+      h += '<td style="text-align:right">' + (!m.builtin && m.id !== user.id ? '<button class="btn btn-danger btn-sm" data-action="rm-member" data-id="' + esc(m.id) + '">移除</button>' : '') + '</td></tr>';
+    });
+    h += '</tbody></table></div></div>';
+
+    return h;
+  }
+
+  /* ================= 操作 ================= */
+
+  /* 身份切换 */
+  function openWho() {
+    var members = store.members();
+    var curId = store.getUser().id;
+    openSheet('切换身份', members.map(function (m) {
+      return { label: m.name + ' · ' + m.groupName + (m.id === curId ? '（当前）' : ''), onClick: function () { store.setUser(m.id); toast('已切换为 ' + m.name); render(); } };
+    }).concat(['CANCEL']));
+  }
+
+  /* 新建模号 */
   function openCreate() {
-    $('fStart').value = (function () {
-      var d = new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; };
-      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-    })();
-    $('modal').classList.add('show');
-    $('modalMask').classList.add('show');
-  }
-  function closeCreate() {
-    $('modal').classList.remove('show');
-    $('modalMask').classList.remove('show');
-  }
-  function submitCreate() {
-    var def = {
-      no: $('fNo').value.trim(),
-      part: $('fPart').value.trim(),
-      prod: $('fProd').value.trim(),
-      tpl: 'A',
-      start: $('fStart').value.trim() || undefined
-    };
-    var r = store.createMold(def);
-    if (r && r.ok) { closeCreate(); toast('已建号 ' + def.no); render(); }
-    else { toast((r && r.msg) || '建号失败', 'err'); }
+    var today = (function () { var d = new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })();
+    var body =
+      '<div class="field"><label>模号（4-20 位字母数字）</label><input id="fNo" placeholder="如 SP26143" maxlength="20" /></div>' +
+      '<div class="field-row"><div class="field"><label>部件名称 *</label><input id="fPart" placeholder="如 前模仁" /></div><div class="field"><label>产品编号 *</label><input id="fProd" placeholder="如 DF288" /></div></div>' +
+      '<div class="field-row"><div class="field"><label>材料</label><select id="fMat">' + MAT.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div><div class="field"><label>穴数</label><select id="fCav">' + CAV.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field-row"><div class="field"><label>类型</label><select id="fTpl">' + TPL.map(function (x) { return '<option value="' + x.v + '">' + x.n + '</option>'; }).join('') + '</select></div><div class="field"><label>模胚规格</label><select id="fBase">' + BASE.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field-row"><div class="field"><label>开工日期</label><input id="fStart" type="date" value="' + today + '" /></div><div class="field"><label>配热流道</label><select id="fHr"><option value="0">否</option><option value="1">是</option></select></div></div>' +
+      '<div class="field"><label>备注</label><input id="fNote" placeholder="选填" /></div>';
+    openModal({
+      title: '新建模号', body: body, okText: '建号',
+      onOk: function (modal) {
+        var def = {
+          no: modal.querySelector('#fNo').value.trim(),
+          part: modal.querySelector('#fPart').value.trim(),
+          prod: modal.querySelector('#fProd').value.trim(),
+          mat: modal.querySelector('#fMat').value,
+          cav: modal.querySelector('#fCav').value,
+          tpl: modal.querySelector('#fTpl').value,
+          base: modal.querySelector('#fBase').value,
+          start: modal.querySelector('#fStart').value,
+          hr: modal.querySelector('#fHr').value === '1',
+          note: modal.querySelector('#fNote').value.trim()
+        };
+        var r = store.createMold(def);
+        if (r && r.ok) { toast('已建号 ' + def.no); go('detail', def.no); }
+        else { toast((r && r.msg) || '建号失败', 'err'); return false; }
+      }
+    });
   }
 
-  /* ---- 绑定事件 + 初始化（等 DOM 就绪，避免元素顺序问题） ---- */
-  function boot() {
-    $('qkCreate').onclick = openCreate;
-    $('modalClose').onclick = closeCreate;
-    $('modalOk').onclick = submitCreate;
-    $('modalMask').onclick = closeCreate;
+  /* 编辑档案 */
+  function openEdit(no) {
+    var m = store.getMold(no);
+    if (!m) return;
+    var st = m.stat;
+    var body =
+      '<div class="field-row"><div class="field"><label>部件名称</label><input id="fPart" value="' + esc(st.part) + '" /></div><div class="field"><label>产品编号</label><input id="fProd" value="' + esc(st.prod) + '" /></div></div>' +
+      '<div class="field-row"><div class="field"><label>材料</label><select id="fMat">' + MAT.map(function (x) { return '<option' + (x === st.mat ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div><div class="field"><label>穴数</label><select id="fCav">' + CAV.map(function (x) { return '<option' + (x === st.cav ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field-row"><div class="field"><label>类型</label><select id="fTpl">' + TPL.map(function (x) { return '<option value="' + x.v + '"' + (x.v === st.tpl ? ' selected' : '') + '>' + x.n + '</option>'; }).join('') + '</select></div><div class="field"><label>模胚规格</label><select id="fBase">' + BASE.map(function (x) { return '<option' + (x === st.base ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field"><label>备注</label><textarea id="fNote">' + esc(st.note || '') + '</textarea></div>';
+    openModal({
+      title: '编辑档案', body: body, okText: '保存',
+      onOk: function (modal) {
+        var patch = {
+          part: modal.querySelector('#fPart').value.trim(),
+          prod: modal.querySelector('#fProd').value.trim(),
+          mat: modal.querySelector('#fMat').value,
+          cav: modal.querySelector('#fCav').value,
+          tpl: modal.querySelector('#fTpl').value,
+          base: modal.querySelector('#fBase').value,
+          note: modal.querySelector('#fNote').value.trim()
+        };
+        var r = store.updateMold(no, patch);
+        if (r && r.ok) { toast('已保存'); render(); }
+        else { toast((r && r.msg) || '保存失败', 'err'); return false; }
+      }
+    });
+  }
 
-    render();
-    store.hydrate().then(function () { render(); });
+  /* 修模 */
+  function openRev(no) {
+    var body =
+      '<div class="field"><label>修模原因</label><input id="fReason" placeholder="如 客户改数 / 尺寸NG" /></div>' +
+      '<div class="field"><label>新 T0 交付日（选填）</label><input id="fT0" type="date" /></div>';
+    openModal({
+      title: '修模录入', body: body, okText: '提交',
+      onOk: function (modal) {
+        var reason = modal.querySelector('#fReason').value.trim();
+        if (!reason) { toast('请填写修模原因', 'err'); return false; }
+        var r = store.addRevision(no, reason, modal.querySelector('#fT0').value);
+        if (r && r.ok) { toast('已修模 R' + r.rev); render(); }
+        else { toast((r && r.msg) || '提交失败', 'err'); return false; }
+      }
+    });
   }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
-  } else {
-    boot();
+
+  /* 补录零件 */
+  function openAddPart(no) {
+    var body =
+      '<div class="field"><label>零件名称（10 字内）</label><input id="fName" placeholder="如 滑块" maxlength="10" /></div>' +
+      '<div class="field"><label>承接方式</label><select id="fMode"><option value="own">本厂自加工</option><option value="out">外发加工</option></select></div>';
+    openModal({
+      title: '补录零件', body: body, okText: '录入',
+      onOk: function (modal) {
+        var name = modal.querySelector('#fName').value.trim();
+        if (!name) { toast('请填写零件名称', 'err'); return false; }
+        var r = store.addPart(no, name, { mode: modal.querySelector('#fMode').value });
+        if (r && r.ok) { toast('已录入 ' + name); render(); }
+        else { toast((r && r.msg) || '录入失败', 'err'); return false; }
+      }
+    });
   }
+
+  /* 阶段确认 S1/S3 */
+  function onStage(no, code) {
+    var key = no + (code === 'S1' ? '|G1' : '|G3');
+    if (code !== 'S1' && code !== 'S3') return;
+    var label = code === 'S1' ? '确认开工' : '确认报价与外发工序';
+    var content = code === 'S1' ? '确认后进入设计图纸阶段，T0 交付日锁定。' : '确认采购报价、并确认哪些工序走外发。';
+    openModal({
+      title: label, body: '<div class="fhint" style="font-size:14px;color:var(--txt2)">' + content + '</div>', okText: '确认',
+      onOk: function () {
+        if (!can('progress')) return false;
+        var r = store.updateTask(key, 'done');
+        if (r && r.ok) { toast('已确认'); render(); }
+        else { toast((r && r.msg) || '操作失败', 'err'); return false; }
+      }
+    });
+  }
+
+  /* 任务/工序操作面板 */
+  function openTaskSheet(key) {
+    var info = store.taskInfo(key);
+    var isProc = key.indexOf('|P:') >= 0;
+    var canMode = store.canDo('mode').ok;
+    var items = [];
+    items.push({ label: '报完工', onClick: function () { doTask(key, 'done'); } });
+    items.push({ label: '设为进行中', onClick: function () { doTask(key, 'doing'); } });
+    items.push({ label: '设为未开始', onClick: function () { doTask(key, 'todo'); } });
+    items.push({ label: '标记阻塞', danger: true, onClick: function () { doTask(key, 'blk'); } });
+    if (isProc && canMode) {
+      items.push({ label: '改为外发', onClick: function () { doOut(key); } });
+      items.push({ label: '改为本厂', onClick: function () { doOwn(key); } });
+    }
+    if (info.st === 'done') {
+      items.push({ label: info.flow ? '撤销流转标记' : '标记已流转下一道', onClick: function () { doFlow(key, !info.flow); } });
+    }
+    openSheet(keyName(key) + ' · ' + info.stText, items.concat(['CANCEL']));
+  }
+  function doTask(key, next) {
+    var isProc = key.indexOf('|P:') >= 0;
+    if (!can(isProc ? 'step' : 'progress')) return;
+    var r = store.updateTask(key, next);
+    if (r && r.ok) { toast('已更新'); render(); }
+    else if (r && r.conflict) toast('这条刚被 ' + r.conflict.by + ' 改为「' + r.conflict.to + '」，请刷新后重试', 'err');
+    else toast((r && r.msg) || '操作失败', 'err');
+  }
+  function doOut(key) {
+    if (!can('mode')) return;
+    var code = key.split(':')[2];
+    var opts = store.supOptions(PROC_SUP_CAT[code] || ['cnc', 'other'], false);
+    if (!opts.names.length) { toast('没有可选的供应商', 'err'); return; }
+    openSheet('外发给哪家？', opts.names.map(function (nm, i) {
+      return { label: nm, onClick: function () { var r = store.setProcMode(key, 'out', opts.ids[i]); if (r && r.ok) { toast('外发 · ' + nm); render(); } else toast((r && r.msg) || '保存失败', 'err'); } };
+    }).concat(['CANCEL']));
+  }
+  function doOwn(key) {
+    if (!can('mode')) return;
+    var r = store.setProcMode(key, 'own');
+    if (r && r.ok) { toast('已改为本厂自加工'); render(); }
+    else toast((r && r.msg) || '保存失败', 'err');
+  }
+  function doFlow(key, on) {
+    if (!can('flow')) return;
+    var r = store.markFlow(key, on);
+    if (r && r.ok) { toast(on ? '已流转下一道' : '已撤销流转'); render(); }
+    else toast((r && r.msg) || '操作失败', 'err');
+  }
+  function keyName(key) {
+    var seg = key.split('|'); var no = seg[0]; var id = seg[1] || '';
+    if (id === 'G1') return no + ' · 开工确认';
+    if (id === 'G3') return no + ' · 报价定外发';
+    if (id.indexOf('P:') === 0) { var q = id.split(':'); return no + ' · ' + q[1] + ' · ' + q[2]; }
+    return no + ' · ' + id;
+  }
+
+  /* 设计完成 / 外发 */
+  function onDesignDone(no) {
+    if (!can('design')) return;
+    var ds = store.designOf(no);
+    openModal({
+      title: ds.done ? '撤回整套设计完成' : '确认整套设计完成', okText: '确认',
+      body: '<div class="fhint" style="font-size:14px;color:var(--txt2)">' + (ds.done ? '撤回后 D1-D4 回到未开始，加工段进度同步下降。' : '确认后 D1-D4 一并置为已完成，可作为下发依据。') + '</div>',
+      onOk: function () { var r = store.setDesign(no, { done: !ds.done }); if (r && r.ok) { toast(ds.done ? '已撤回' : '整套设计已完成'); render(); } else toast((r && r.msg) || '失败', 'err'); }
+    });
+  }
+  function onDesignOut(no) {
+    if (!can('design')) return;
+    var ds = store.designOf(no);
+    if (ds.out) { var r = store.setDesign(no, { out: false }); if (r && r.ok) { toast('已改为本厂设计'); render(); } else toast((r && r.msg) || '失败', 'err'); return; }
+    var opts = store.supOptions(['design'], false);
+    if (!opts.names.length) { toast('没有可选的设计供应商', 'err'); return; }
+    openSheet('设计外发给哪家？', opts.names.map(function (nm, i) {
+      return { label: nm, onClick: function () { var r = store.setDesign(no, { out: true, sup: opts.ids[i] }); if (r && r.ok) { toast('设计外发 · ' + nm); render(); } else toast((r && r.msg) || '失败', 'err'); } };
+    }).concat(['CANCEL']));
+  }
+
+  /* 成员管理 */
+  function openAddMember() {
+    var groups = store.groupList();
+    var body =
+      '<div class="field"><label>姓名（2-8 字）</label><input id="fName" maxlength="8" /></div>' +
+      '<div class="field"><label>岗位组</label><select id="fGroup">' + groups.map(function (g) { return '<option value="' + g.code + '">' + g.name + '</option>'; }).join('') + '</select></div>';
+    openModal({
+      title: '添加成员', body: body, okText: '添加',
+      onOk: function (modal) {
+        var r = store.addMember({ name: modal.querySelector('#fName').value, group: modal.querySelector('#fGroup').value });
+        if (r && r.ok) { toast(r.msg); render(); }
+        else { toast((r && r.msg) || '添加失败', 'err'); return false; }
+      }
+    });
+  }
+  function openSetQuota() {
+    var q = store.quota();
+    var body = '<div class="field"><label>协作名额（1-50，现有人数 ' + q.used + '）</label><input id="fQuota" type="number" min="1" max="50" value="' + q.max + '" /></div>';
+    openModal({
+      title: '调整名额', body: body, okText: '保存',
+      onOk: function (modal) {
+        var r = store.setQuota(modal.querySelector('#fQuota').value);
+        if (r && r.ok) { toast(r.msg); render(); }
+        else { toast((r && r.msg) || '保存失败', 'err'); return false; }
+      }
+    });
+  }
+  function removeMember(id) {
+    openSheet('确认移除该成员？', [
+      { label: '移除', danger: true, onClick: function () { var r = store.removeMember(id); toast((r && r.ok) ? r.msg : ((r && r.msg) || '移除失败'), r && r.ok ? '' : 'err'); render(); } },
+      'CANCEL'
+    ]);
+  }
+
+  /* 供应商 */
+  function openAddSupplier() {
+    var cats = store.cats;
+    var body =
+      '<div class="field"><label>供应商名称 *</label><input id="fName" /></div>' +
+      '<div class="field-row"><div class="field"><label>类别</label><select id="fCat">' + cats.map(function (c) { return '<option value="' + c.code + '">' + c.name + '</option>'; }).join('') + '</select></div><div class="field"><label>交期(天)</label><input id="fLead" type="number" value="5" /></div></div>' +
+      '<div class="field-row"><div class="field"><label>联系人</label><input id="fContact" /></div><div class="field"><label>电话</label><input id="fPhone" /></div></div>';
+    openModal({
+      title: '新增供应商', body: body, okText: '添加',
+      onOk: function (modal) {
+        var name = modal.querySelector('#fName').value.trim();
+        if (!name) { toast('请填写供应商名称', 'err'); return false; }
+        var r = store.addSupplier({ name: name, cat: modal.querySelector('#fCat').value, lead: modal.querySelector('#fLead').value, contact: modal.querySelector('#fContact').value, phone: modal.querySelector('#fPhone').value });
+        if (r && r.ok) { toast('已添加 ' + name); render(); }
+        else { toast((r && r.msg) || '添加失败', 'err'); return false; }
+      }
+    });
+  }
+
+  /* ================= 事件委托 ================= */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-action');
+    var no = el.getAttribute('data-no');
+    var key = el.getAttribute('data-key');
+    var id = el.getAttribute('data-id');
+    var code = el.getAttribute('data-code');
+    var view = el.getAttribute('data-view');
+
+    if (act === 'tab' || act === 'go') go(view);
+    else if (act === 'create') { if (can('create')) openCreate(); }
+    else if (act === 'who') openWho();
+    else if (act === 'cloud') store.cloudRetry().then(function () { render(); });
+    else if (act === 'open-mold') go('detail', no);
+    else if (act === 'back') go('molds');
+    else if (act === 'pick-role') { store.setUser(id); toast('已切换身份'); render(); }
+    else if (act === 'task') openTaskSheet(key);
+    else if (act === 'stage') onStage(no, code);
+    else if (act === 'design-done') onDesignDone(no);
+    else if (act === 'design-out') onDesignOut(no);
+    else if (act === 'edit') openEdit(no);
+    else if (act === 'rev') openRev(no);
+    else if (act === 'add-part') openAddPart(no);
+    else if (act === 'add-member') openAddMember();
+    else if (act === 'set-quota') openSetQuota();
+    else if (act === 'rm-member') removeMember(id);
+    else if (act === 'add-supplier') openAddSupplier();
+    else if (act === 'toggle-supplier') { var r = store.toggleSupplier(id); toast((r && r.on) ? '已启用' : '已停用', (r && r.ok) ? '' : 'err'); if (r && r.ok) render(); }
+  });
+
+  /* tab 切换 */
+  document.getElementById('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('.tab');
+    if (b) go(b.getAttribute('data-view'));
+  });
+  document.getElementById('whoBox').addEventListener('click', openWho);
+  document.getElementById('cloudPill').addEventListener('click', function () {
+    store.cloudRetry().then(function () { render(); });
+  });
+
+  /* ================= 初始化 ================= */
+  store.bootstrap();
+  parseHash();
+  render();
+  store.hydrate().then(function () { render(); });
+  window.addEventListener('hashchange', function () { parseHash(); render(); });
 })();
