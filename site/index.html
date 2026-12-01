@@ -312,14 +312,14 @@ a { color: inherit; text-decoration: none; }
               <div class="brand-sb">SUNG POWER TOOLING</div>
             </div>
           </div>
-          <div class="brand-tag">全部模号</div>
+          <div class="brand-tag" id="brandTag">全部模号</div>
         </div>
 
         <!-- 状态条 -->
         <div class="cl-bar">
-          <div class="cl-dot"></div>
-          <div class="cl-t">演示数据 · 数据仅存于本机，不上传</div>
-          <div class="cl-go">成员 ›</div>
+          <div class="cl-dot" id="clDot"></div>
+          <div class="cl-t" id="clT">正在连接云端…</div>
+          <div class="cl-go" id="clGo"></div>
         </div>
 
         <!-- Hero -->
@@ -339,36 +339,30 @@ a { color: inherit; text-decoration: none; }
             </div>
           </div>
           <div class="hero-k">
-            <div class="hk"><div class="hk-v num">52<text class="hk-u">%</text></div><div class="hk-l">平均进度</div></div>
+            <div class="hk"><div class="hk-v num" id="avgV">0<text class="hk-u">%</text></div><div class="hk-l">平均进度</div></div>
             <div class="hk-sep"></div>
-            <div class="hk"><div class="hk-v num">13</div><div class="hk-l">在制套数</div></div>
+            <div class="hk"><div class="hk-v num" id="runV">0</div><div class="hk-l">在制套数</div></div>
             <div class="hk-sep"></div>
-            <div class="hk"><div class="hk-v num hk-er">2</div><div class="hk-l">阻塞模具</div></div>
+            <div class="hk"><div class="hk-v num hk-er" id="blkV">0</div><div class="hk-l">阻塞模具</div></div>
           </div>
           <div class="quick">
-            <div class="qk">新建模号</div><div class="qk">扫码查模</div><div class="qk">修模录入</div><div class="qk">协作成员</div>
+            <div class="qk" id="qkCreate" style="cursor:pointer">＋ 新建模号</div><div class="qk">扫码查模</div><div class="qk">修模录入</div><div class="qk">协作成员</div>
           </div>
         </div>
 
         <!-- 我的本职 -->
         <div class="card">
           <div class="card-hd">
-            <div class="card-ttl" id="myTitle">我的本职 · 设计组长</div>
-            <div class="card-sub">全部 37 项 ›</div>
+            <div class="card-ttl" id="myTitle">我的本职</div>
+            <div class="card-sub" id="mySub"></div>
           </div>
           <div class="my-k">
-            <div class="mk"><div class="mk-v num c-pri" id="mkTodo">1</div><div class="mk-l">待完成</div></div>
-            <div class="mk"><div class="mk-v num c-er" id="mkOver">1</div><div class="mk-l">逾期</div></div>
-            <div class="mk"><div class="mk-v num c-ok" id="mkDone">36</div><div class="mk-l">已完成</div></div>
-            <div class="mk"><div class="mk-v num" id="mkRate">97%</div><div class="mk-l">完成率</div></div>
+            <div class="mk"><div class="mk-v num" id="mkTodo">0</div><div class="mk-l">待完成</div></div>
+            <div class="mk"><div class="mk-v num" id="mkOver">0</div><div class="mk-l">逾期</div></div>
+            <div class="mk"><div class="mk-v num" id="mkDone">0</div><div class="mk-l">已完成</div></div>
+            <div class="mk"><div class="mk-v num" id="mkRate">0%</div><div class="mk-l">完成率</div></div>
           </div>
-          <div class="todo">
-            <div class="dot dot-blk"></div>
-            <div class="grow" style="margin-left:7px">
-              <div><span class="mono td-no">SP26135</span> <span class="td-nm">热流道 · 选型 · 点位确认</span></div>
-            </div>
-            <div class="td-r"><div class="tiny">11/11</div><div class="tag st-blk">逾期</div></div>
-          </div>
+          <div id="myTodos"></div>
         </div>
 
         <!-- 六段流程 -->
@@ -413,7 +407,7 @@ a { color: inherit; text-decoration: none; }
           <div id="alerts"></div>
         </div>
 
-        <div class="foot">基线：6 个产品编号 · 15 套模 · 65 件零件 · 7 人协同</div>
+        <div class="foot" id="foot"></div>
 
       </div>
     </div>
@@ -460,157 +454,41 @@ a { color: inherit; text-decoration: none; }
   </div>
 </footer>
 
-<script>
-(function () {
-  /* 与小程序工作台一致的基线数据 */
-  var ROLES = [
-    { id:'tang',  name:'唐明姚', role:'模具主管', color:'#1B5FBE', todo:15, done:15, over:0, rate:50, scope:'建号 · 加工进度 · 标注承接方' },
-    { id:'zhang', name:'张福辉', role:'设计组长', color:'#6E56CF', todo:1,  done:36, over:1, rate:97, scope:'设计确认 · 加工进度 · 承接方' },
-    { id:'zhangys', name:'张玉诗', role:'文员',     color:'#2C7F9E', todo:6,  done:9,  over:0, rate:60, scope:'录入零件 · 记录加工商 · 档案' },
-    { id:'zhou',  name:'周奇',   role:'钳工组长', color:'#C0562A', todo:74, done:41, over:1, rate:36, scope:'零件加工步骤 · 流转 · 齐套' }
-  ];
-  var STAGES = [
-    { name:'建档开工', count:0,  st:'done' },
-    { name:'设计图纸', count:0,  st:'done' },
-    { name:'报价定外发', count:6, st:'doing' },
-    { name:'加工执行', count:6,  st:'doing' },
-    { name:'钳工装配', count:1,  st:'doing' },
-    { name:'试模交付', count:2,  st:'todo' }
-  ];
-  var PROCS = [
-    { short:'钻孔', pct:68, done:41, st:'' },
-    { short:'车床', pct:59, done:36, st:'' },
-    { short:'CNC',  pct:52, done:31, st:'' },
-    { short:'放电', pct:40, done:26, st:'' },
-    { short:'慢丝', pct:32, done:21, st:'blk' },
-    { short:'快丝', pct:23, done:15, st:'' },
-    { short:'装配', pct:18, done:11, st:'' }
-  ];
-  var MOLDS = [
-    { no:'SP26128', part:'上盖浴具', pct:92, st:'在制', cls:'st-run', meta:'DM1390 · 1×2 · 试模交付' },
-    { no:'SP26129', part:'上盖',     pct:91, st:'在制', cls:'st-run', meta:'DF288 · 1×8 · 钳工装配' },
-    { no:'SP26130', part:'密封盖',   pct:52, st:'阻塞', cls:'st-blk', meta:'DF288 · 1×8 · 卡在 行位·慢走丝' },
-    { no:'SP26131', part:'中束外壳', pct:52, st:'在制', cls:'st-run', meta:'DF288 · 1×8 · 加工执行' }
-  ];
-  var SUPPLY = [
-    { ic:'胚', cls:'ic-base', name:'模胚', main:'15 套', sub:'整体外发', pct:63, bar:'bar-fill' },
-    { ic:'热', cls:'ic-hr',   name:'热流道', main:'7 套', sub:'整体外发', pct:50, bar:'bar-fill' },
-    { ic:'件', cls:'ic-part', name:'零件', main:'65 件', sub:'39 件外发', pct:40, bar:'bar-fill' }
-  ];
-  var ALERTS = [
-    { color:'#D64545', t:'SP26135 热流道点位未确认', v:'整条热流道链挂起' },
-    { color:'#D64545', t:'SP26130 行位慢走丝外发未回厂', v:'后续工序挂起' },
-    { color:'#E9A23B', t:'张玉诗 · 采购报价', v:'12/01 进行中' },
-    { color:'#1B5FBE', t:'SP26128 T0 试模', v:'12/16 待开始' }
-  ];
+<script src="js/bundle.js"></script>
+<script src="js/app.js"></script>
 
-  /* 日期 */
-  var d = new Date();
-  var wd = ['日','一','二','三','四','五','六'][d.getDay()];
-  document.getElementById('todayTxt').textContent =
-    (d.getMonth()+1) + '月' + d.getDate() + '日 · 星期' + wd;
+<style>
+.toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%) translateY(20px); background: rgba(23,26,31,.92); color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 999; max-width: 80vw; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast-err { background: rgba(214,69,69,.95); }
+.modal-mask { position: fixed; inset: 0; background: rgba(15,18,22,.5); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 200; }
+.modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(.96); background: #fff; border-radius: 16px; width: 340px; max-width: 92vw; z-index: 201; opacity: 0; pointer-events: none; transition: all .2s; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.modal-mask.show { opacity: 1; pointer-events: auto; }
+.modal.show { opacity: 1; pointer-events: auto; transform: translate(-50%,-50%) scale(1); }
+.modal-hd { padding: 18px 20px 8px; font-size: 17px; font-weight: 700; }
+.modal-bd { padding: 8px 20px; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12px; color: #5F6673; margin-bottom: 5px; }
+.field input { width: 100%; height: 40px; border: 1px solid #DDE1E6; border-radius: 8px; padding: 0 12px; font-size: 14px; box-sizing: border-box; }
+.field input:focus { outline: none; border-color: #1B5FBE; }
+.modal-ft { display: flex; gap: 10px; padding: 8px 20px 20px; }
+.modal-ft .btn { flex: 1; cursor: pointer; }
+</style>
+<div class="toast" id="toast"></div>
+<div class="modal-mask" id="modalMask"></div>
+<div class="modal" id="modal">
+  <div class="modal-hd">新建模号</div>
+  <div class="modal-bd">
+    <div class="field"><label>模号（4-20 位字母数字）</label><input id="fNo" placeholder="如 SP26143" maxlength="20" /></div>
+    <div class="field"><label>部件名称</label><input id="fPart" placeholder="如 前模仁" /></div>
+    <div class="field"><label>产品编号</label><input id="fProd" placeholder="如 DF288" /></div>
+    <div class="field"><label>开工日期</label><input id="fStart" type="date" /></div>
+  </div>
+  <div class="modal-ft">
+    <div class="btn btn-line" id="modalClose" style="height:38px;line-height:38px">取消</div>
+    <div class="btn btn-pri" id="modalOk" style="height:38px;line-height:38px">建号</div>
+  </div>
+</div>
 
-  /* 六段流程 */
-  var rail = document.getElementById('rail'), rl = document.getElementById('rlabels');
-  STAGES.forEach(function (s, i) {
-    var seg = document.createElement('div'); seg.className = 'rseg';
-    if (i > 0) { var l = document.createElement('div'); l.className = 'rl-line rl-l'; seg.appendChild(l); }
-    if (i < STAGES.length-1) { var r = document.createElement('div'); r.className = 'rl-line rl-r'; seg.appendChild(r); }
-    var dot = document.createElement('div'); dot.className = 'rdot rdot-' + s.st; seg.appendChild(dot);
-    rail.appendChild(seg);
-    var lb = document.createElement('div'); lb.className = 'rl';
-    lb.innerHTML = '<div class="rl-nm">' + s.name + '</div><div class="rl-ct num">' + s.count + '</div>';
-    rl.appendChild(lb);
-  });
-
-  /* 角色卡片 */
-  var rolesEl = document.getElementById('roles');
-  var current = ROLES[1]; // 默认 张福辉（与小程序一致）
-  function renderRoles() {
-    rolesEl.innerHTML = '';
-    ROLES.forEach(function (r) {
-      var c = document.createElement('div');
-      c.className = 'role' + (r.id === current.id ? ' role-on' : '');
-      c.innerHTML =
-        '<div class="role-hd">' +
-          '<div class="role-av" style="background:' + r.color + '">' + r.name.slice(0,1) + '</div>' +
-          '<div class="grow" style="margin-left:7px">' +
-            '<div class="role-nm">' + r.role + '</div><div class="role-n2">' + r.name + '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="role-ft">' +
-          '<div class="role-ct num ' + (r.todo>0?'':'') + '">' + r.todo + '</div><div class="role-cl">待办</div>' +
-          (r.over>0 ? '<div class="role-ov num">' + r.over + ' 逾期</div>' : '') +
-        '</div>' +
-        '<div class="role-sc">' + r.scope + '</div>';
-      c.onclick = function () { switchRole(r); };
-      rolesEl.appendChild(c);
-    });
-  }
-  function switchRole(r) {
-    current = r;
-    renderRoles();
-    document.getElementById('idpAv').textContent = r.name.slice(0,1);
-    document.getElementById('idpAv').style.background = r.color;
-    document.getElementById('idpN').textContent = r.name;
-    document.getElementById('idpR').textContent = r.role;
-    document.getElementById('myTitle').textContent = '我的本职 · ' + r.role;
-    document.getElementById('mkTodo').textContent = r.todo;
-    document.getElementById('mkOver').textContent = r.over;
-    document.getElementById('mkDone').textContent = r.done;
-    document.getElementById('mkRate').textContent = r.rate + '%';
-  }
-  switchRole(current);
-
-  /* 七道工序 */
-  var procsEl = document.getElementById('procs');
-  PROCS.forEach(function (p) {
-    var c = document.createElement('div'); c.className = 'pr';
-    c.innerHTML =
-      '<div class="pr-pct num">' + p.pct + '</div>' +
-      '<div class="pr-bar"><div class="pr-fill ' + (p.st==='blk'?'pstep-blk':'') + '" style="height:' + p.pct + '%"></div></div>' +
-      '<div class="pr-nm">' + p.short + '</div>' +
-      '<div class="pr-n num">' + p.done + '/65</div>';
-    procsEl.appendChild(c);
-  });
-
-  /* 供应 */
-  var supEl = document.getElementById('supply');
-  SUPPLY.forEach(function (s) {
-    var c = document.createElement('div'); c.className = 'supi';
-    c.innerHTML =
-      '<div class="sup-ic ' + s.cls + '">' + s.ic + '</div>' +
-      '<div class="sup-nm">' + s.name + '</div>' +
-      '<div class="sup-vl num">' + s.main + '</div>' +
-      '<div class="sup-sb">' + s.sub + '</div>' +
-      '<div class="bar bar-sm"><div class="' + s.bar + '" style="width:' + s.pct + '%"></div></div>' +
-      '<div class="sup-pc num">' + s.pct + '%</div>';
-    supEl.appendChild(c);
-  });
-
-  /* 在制模具 */
-  var moldsEl = document.getElementById('molds');
-  MOLDS.forEach(function (m) {
-    var c = document.createElement('div'); c.className = 'mcard';
-    c.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between">' +
-        '<div><span class="mc-no mono">' + m.no + '</span><span class="mc-part">' + m.part + '</span></div>' +
-        '<div class="tag ' + m.cls + '">' + m.st + '</div>' +
-      '</div>' +
-      '<div class="mc-meta"><span>' + m.meta.split(' · ')[0] + ' · ' + m.meta.split(' · ')[1] + '</span><span>' + m.meta.split(' · ')[2] + '</span></div>' +
-      '<div class="bar" style="margin-top:7px"><div class="bar-fill ' + (m.st==='阻塞'?'bar-blk':'') + '" style="width:' + m.pct + '%"></div></div>' +
-      '<div style="display:flex;justify-content:space-between;margin-top:4px"><span class="tiny" style="font-size:10px;color:' + (m.st==='阻塞'?'#D64545':'#9AA0A8') + '">' + (m.st==='阻塞'?'卡在 行位·慢走丝': m.meta.split(' · ')[2]) + '</span><span class="mc-pct num">' + m.pct + '%</span></div>';
-    moldsEl.appendChild(c);
-  });
-
-  /* 告警 */
-  var alertsEl = document.getElementById('alerts');
-  ALERTS.forEach(function (a) {
-    var c = document.createElement('div'); c.className = 'al';
-    c.innerHTML = '<div class="al-d" style="background:' + a.color + '"></div><div class="al-t">' + a.t + '</div><div class="al-v">' + a.v + '</div>';
-    alertsEl.appendChild(c);
-  });
-})();
-</script>
 </body>
 </html>
