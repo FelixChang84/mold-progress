@@ -15,7 +15,17 @@
  * 因此 Worker 里的来源校验与 CSRF 校验看到的仍是浏览器的真实意图，没有被削弱。
  */
 
-const UPSTREAM = 'https://mold-progress-api.felix-chang84.workers.dev';
+/* 上游 Workder 地址。
+ * 优先读 Pages 环境变量 UPSTREAM_BASE（Settings → Environment variables），
+ * 这样以后换 workers.dev 子域或绑自定义域，只改配置、不用改代码重新构建。
+ * 兜底值必须与 wrangler 账号下实际的 workers.dev 子域一致：
+ *   账号 JoFuKi → 子域 jofuki（2026-12-02 由 felix-chang84 改名，改名后旧地址直接 1016）。 */
+const DEFAULT_UPSTREAM = 'https://mold-progress-api.jofuki.workers.dev';
+
+function upstreamBase(env) {
+  const v = (env && env.UPSTREAM_BASE) || '';
+  return (v || DEFAULT_UPSTREAM).replace(/\/+$/, '');
+}
 
 /** 取全部 Set-Cookie；Workers 运行时提供 getSetCookie()，拿不到时退回单值 */
 function allSetCookie(headers) {
@@ -25,9 +35,9 @@ function allSetCookie(headers) {
 }
 
 export async function onRequest(context) {
-  const { request } = context;
+  const { request, env } = context;
   const url = new URL(request.url);
-  const target = new URL(url.pathname + url.search, UPSTREAM);
+  const target = new URL(url.pathname + url.search, upstreamBase(env));
 
   const headers = new Headers(request.headers);
   // Host 必须交给上游；Content-Length 由运行时按实际 body 重算
