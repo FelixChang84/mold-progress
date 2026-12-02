@@ -47,7 +47,7 @@
 - 凭证形式不同：小程序登录 `POST /api/mp/login` 拿 `sid`，之后用 `Authorization: Bearer <sid>`；
   写请求不再需要 CSRF 头（Bearer 不会被浏览器自动附带），但角色 / 密码 / 版本校验一个不少。
 - 页面：供应 · 供应商名录（无权限只读、点编辑弹「无维护权限」）、我的 · 协同账号（登录 / 换号 / 退出）。
-- 部署前置：小程序后台需把 `https://jofuki.ccwu.cc` 加入 **request 合法域名**，真机才可用。
+- 部署前置：小程序后台需把 `https://mold-progress-12f.pages.dev` 与 `https://jofuki.ccwu.cc` 都加入 **request 合法域名**，真机才可用；`utils/api.js` 默认走前者，连不上自动回退后者。
 - 细节见 [`docs/供应商权限与仓库同步.md`](docs/供应商权限与仓库同步.md) 的「小程序端」一节。
 
 ## 落地页
@@ -72,7 +72,8 @@
 | 生产分支 | `main` |
 | 构建输出目录 | `site` |
 | Cloudflare Pages 项目 | `mold-progress` |
-| 线上地址 | `https://jofuki.ccwu.cc`（别名 `https://mold-progress-12f.pages.dev`） |
+| 线上地址（对外主用） | `https://mold-progress-12f.pages.dev`（Cloudflare 官方域，各地运营商可达性最好） |
+| 线上地址（自有域名） | `https://jofuki.ccwu.cc`（`ccwu.cc` 为免费共享后缀，个别运营商如江西移动会整段重置，仅作备用） |
 | Cloudflare Worker（API） | `mold-progress-api`（绑定 D1 `mold-progress-db`） |
 
 ### 触发方式
